@@ -1,21 +1,23 @@
 """
 FastAPI Server for Vinayak Gangan's JEV Job Hunter & Autonomous Application CRM.
+Full support for Vercel Serverless Function deployment and local environments.
 """
 
 import os
 import sys
 import json
+import shutil
+from typing import Optional, Dict, Any, List
 
 backend_dir = os.path.dirname(os.path.abspath(__file__))
 project_dir = os.path.dirname(backend_dir)
 if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
-from fastapi import FastAPI, HTTPException, Body
+from fastapi import FastAPI, HTTPException, Body, APIRouter, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse
-from typing import Optional, Dict, Any, List
 
 from jev_engine import JevDecisionEngine
 from scraper_hub import ScraperHub
@@ -26,7 +28,7 @@ from email_dispatcher import GmailDispatcher
 app = FastAPI(
     title="JEV Global Job Hunter & Autonomous Application CRM",
     description="System-One Decision Engine, Freshness Harvester & Auto-Apply for Vinayak Gangan",
-    version="2.0.0"
+    version="2.4.0"
 )
 
 app.add_middleware(
@@ -40,7 +42,6 @@ app.add_middleware(
 is_vercel = os.environ.get("VERCEL") == "1"
 
 if is_vercel:
-    import shutil
     tmp_docs = "/tmp/generated_docs"
     tmp_db = "/tmp/jobs.db"
     tmp_cfg = "/tmp/email_config.json"
@@ -48,7 +49,7 @@ if is_vercel:
     os.makedirs(tmp_docs, exist_ok=True)
     
     bundled_db = os.path.join(project_dir, "data", "jobs.db")
-    if not os.path.exists(tmp_db) and os.path.exists(bundled_db):
+    if (not os.path.exists(tmp_db) or os.path.getsize(tmp_db) == 0) and os.path.exists(bundled_db):
         shutil.copy2(bundled_db, tmp_db)
         
     bundled_cfg = os.path.join(project_dir, "data", "email_config.json")
@@ -64,10 +65,10 @@ else:
     cfg_path = os.path.join(project_dir, "data", "email_config.json")
 
 frontend_dir = os.path.join(project_dir, "frontend")
+public_dir = os.path.join(project_dir, "public")
 profile_path = os.path.join(backend_dir, "candidate_profile.json")
 
 os.makedirs(docs_dir, exist_ok=True)
-os.makedirs(frontend_dir, exist_ok=True)
 
 # Initialize Core Services
 jev_engine = JevDecisionEngine()
@@ -82,35 +83,38 @@ def sync_fresh_catalog():
         jev_eval = jev_engine.evaluate_job(job)
         crm.upsert_job(job, jev_eval.to_dict())
 
-# On local development, sync fresh catalog; on Vercel, serve pre-seeded catalog without blocking cold start
 if not is_vercel:
     sync_fresh_catalog()
 
-# Mount Static Directories using absolute paths
-app.mount("/static", StaticFiles(directory=frontend_dir), name="static")
-app.mount("/docs_output", StaticFiles(directory=docs_dir), name="docs_output")
+# Mount Static Directories when running locally
+if os.path.exists(frontend_dir):
+    app.mount("/static", StaticFiles(directory=frontend_dir), name="static")
+elif os.path.exists(os.path.join(public_dir, "static")):
+    app.mount("/static", StaticFiles(directory=os.path.join(public_dir, "static")), name="static")
 
-@app.get("/")
-def get_index():
-    index_file = os.path.join(frontend_dir, "index.html")
-    if os.path.exists(index_file):
-        return FileResponse(index_file)
-    public_file = os.path.join(project_dir, "public", "index.html")
-    if os.path.exists(public_file):
-        return FileResponse(public_file)
-    return HTMLResponse("<h1>JEV Job Hunter Portal</h1><p>Loading application...</p>")
+if os.path.exists(docs_dir):
+    app.mount("/docs_output", StaticFiles(directory=docs_dir), name="docs_output")
 
-@app.get("/api")
-def get_api_root():
-    return {
-        "status": "online",
-        "service": "JEV Global Job Hunter & Autonomous Application CRM",
-        "version": "2.4.0",
-        "candidate": "Vinayak Gangan",
-        "endpoints": ["/api/jobs", "/api/profile", "/api/email/config", "/api/stats"]
-    }
+# Middleware: Normalize paths rewritten by Vercel serverless gateway
+@app.middleware("http")
+async def vercel_path_normalizer(request: Request, call_next):
+    path = request.scope.get("path", "")
+    if path.startswith("/api/index.py/"):
+        request.scope["path"] = path[len("/api/index.py"):]
+    elif path == "/api/index.py":
+        request.scope["path"] = "/api"
+    elif path.startswith("/index.py/"):
+        request.scope["path"] = path[len("/index.py"):]
+    elif path == "/index.py":
+        request.scope["path"] = "/"
+    return await call_next(request)
 
-@app.get("/api/profile")
+# Define APIRouter with all business logic
+# Mounting this router at both "" and "/api" ensures endpoints match
+# whether Vercel strips the /api prefix or preserves it.
+api_router = APIRouter()
+
+@api_router.get("/profile")
 def get_profile():
     if os.path.exists(profile_path):
         try:
@@ -131,18 +135,18 @@ def get_profile():
         "company": "Purechem Manufacturing Nigeria Ltd."
     }
 
-@app.get("/api/jobs")
+@api_router.get("/jobs")
 def get_jobs(status: Optional[str] = "ALL", market: Optional[str] = "ALL"):
     return crm.get_all_jobs(status_filter=status, market_filter=market)
 
-@app.get("/api/jobs/{job_id}")
+@api_router.get("/jobs/{job_id}")
 def get_job_detail(job_id: str):
     job = crm.get_job_by_id(job_id)
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
     return job
 
-@app.post("/api/scrape/run")
+@api_router.post("/scrape/run")
 def run_scrape_and_jev():
     jobs = scraper_hub.get_all_jobs(include_live=True)
     results = []
@@ -158,7 +162,7 @@ def run_scrape_and_jev():
         })
     return {"message": f"Successfully evaluated and synced {len(results)} fresh jobs.", "results": results}
 
-@app.post("/api/jobs/custom")
+@api_router.post("/jobs/custom")
 def add_custom_job(job_data: Dict[str, Any] = Body(...)):
     processed_job = scraper_hub.add_custom_job(job_data)
     jev_eval = jev_engine.evaluate_job(processed_job)
@@ -168,7 +172,7 @@ def add_custom_job(job_data: Dict[str, Any] = Body(...)):
         "jev_evaluation": jev_eval.to_dict()
     }
 
-@app.post("/api/jobs/{job_id}/generate-docs")
+@api_router.post("/jobs/{job_id}/generate-docs")
 def generate_tailored_documents(job_id: str):
     job = crm.get_job_by_id(job_id)
     if not job:
@@ -201,7 +205,7 @@ def generate_tailored_documents(job_id: str):
         }
     }
 
-@app.post("/api/jobs/{job_id}/send-email")
+@api_router.post("/jobs/{job_id}/send-email")
 def send_single_application_email(job_id: str):
     job = crm.get_job_by_id(job_id)
     if not job:
@@ -224,7 +228,7 @@ def send_single_application_email(job_id: str):
     else:
         raise HTTPException(status_code=400, detail=result.get("error", "Failed to send email"))
 
-@app.post("/api/autopilot/run")
+@api_router.post("/autopilot/run")
 def run_autonomous_autopilot():
     sync_fresh_catalog()
     jobs = crm.get_all_jobs()
@@ -275,27 +279,27 @@ def run_autonomous_autopilot():
         "activity_log": logs
     }
 
-@app.get("/api/email/config")
+@api_router.get("/email/config")
 def get_email_config():
     return mailer.get_config()
 
-@app.post("/api/email/config")
+@api_router.post("/email/config")
 def save_email_config(cfg: Dict[str, Any] = Body(...)):
     saved = mailer.save_config(cfg)
     return {"message": "Email settings saved successfully.", "config": saved}
 
-@app.post("/api/email/test")
+@api_router.post("/email/test")
 def test_email_connection():
     res = mailer.test_connection()
     if not res.get("success"):
         raise HTTPException(status_code=400, detail=res.get("error"))
     return res
 
-@app.get("/api/autopilot/outbox")
+@api_router.get("/autopilot/outbox")
 def get_outbox():
     return mailer.get_outbox_logs()
 
-@app.post("/api/jobs/{job_id}/status")
+@api_router.post("/jobs/{job_id}/status")
 def update_job_status(job_id: str, payload: Dict[str, Any] = Body(...)):
     new_status = payload.get("status")
     notes = payload.get("notes")
@@ -304,13 +308,49 @@ def update_job_status(job_id: str, payload: Dict[str, Any] = Body(...)):
     crm.update_status(job_id, new_status, notes)
     return {"message": f"Job {job_id} updated to {new_status}"}
 
-@app.get("/api/jobs/{job_id}/follow-up")
+@api_router.get("/jobs/{job_id}/follow-up")
 def get_followup_email(job_id: str, stage: int = 1):
     return crm.generate_followup_email(job_id, follow_up_stage=stage)
 
-@app.get("/api/stats")
+@api_router.get("/stats")
 def get_pipeline_statistics():
     return crm.get_pipeline_summary()
+
+@api_router.get("/docs_output/{filename}")
+def serve_generated_doc(filename: str):
+    fpath = os.path.join(docs_dir, filename)
+    if os.path.exists(fpath):
+        return FileResponse(fpath)
+    raise HTTPException(status_code=404, detail="Document not found")
+
+# Include the router twice:
+# 1) At prefix="" for requests where Vercel strips /api (e.g., /jobs, /email/config)
+# 2) At prefix="/api" for requests where /api is preserved (e.g., /api/jobs, /api/email/config)
+app.include_router(api_router, prefix="")
+app.include_router(api_router, prefix="/api")
+
+@app.get("/api")
+@app.get("/api/")
+def get_api_root():
+    return {
+        "status": "online",
+        "service": "JEV Global Job Hunter & Autonomous Application CRM",
+        "version": "2.4.0",
+        "candidate": "Vinayak Gangan",
+        "phone_nigeria": "+234 904 511 4418",
+        "phone_india_whatsapp": "+91 91677 92646",
+        "endpoints": ["/api/jobs", "/api/profile", "/api/email/config", "/api/stats"]
+    }
+
+@app.get("/")
+def get_index():
+    public_file = os.path.join(public_dir, "index.html")
+    if os.path.exists(public_file):
+        return FileResponse(public_file)
+    index_file = os.path.join(frontend_dir, "index.html")
+    if os.path.exists(index_file):
+        return FileResponse(index_file)
+    return HTMLResponse("<h1>JEV Job Hunter Portal</h1><p>Loading application...</p>")
 
 if __name__ == "__main__":
     import uvicorn
