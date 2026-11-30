@@ -1,0 +1,8 @@
+{
+  "sender_email": "vinayak.gangan14@gmail.com",
+  "app_password": "",
+  "sender_name": "Vinayak Gangan",
+  "daily_send_limit": 15,
+  "auto_send_enabled": false,
+  "min_jev_score_for_auto_send": 70.0
+}

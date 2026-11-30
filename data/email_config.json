@@ -1,0 +1,11 @@
+{
+  "sender_email": "vinayak.gangan14@gmail.com",
+  "app_password": "dalblscpchaureqr",
+  "sender_name": "Vinayak Gangan",
+  "phone_nigeria": "+234 904 511 4418",
+  "phone_india": "+91 91677 92646",
+  "whatsapp": "+91 91677 92646 / +234 904 511 4418",
+  "daily_send_limit": 15,
+  "auto_send_enabled": false,
+  "min_jev_score_for_auto_send": 80.0
+}

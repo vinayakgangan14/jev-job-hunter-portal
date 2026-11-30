@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JEV Global Job Hunter & Autonomous Application CRM</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen font-sans antialiased flex flex-col">
+
+  <!-- Top Navigation Header -->
+  <header class="border-b border-slate-800 bg-slate-950/80 backdrop-blur sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="h-10 w-10 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-cyan-400 flex items-center justify-center shadow-lg shadow-blue-500/20 text-white font-black text-xl">
+          J
+        </div>
+        <div>
+          <div class="flex items-center space-x-2">
+            <span class="text-lg font-bold tracking-tight text-white">JEV Job Hunter & Autonomous CRM</span>
+            <span class="px-2 py-0.5 text-xs font-semibold rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">Auto-Apply Engine</span>
+          </div>
+          <p class="text-xs text-slate-400">Zero-Token Fast Decision Gating & Autonomous Gmail Dispatcher</p>
+        </div>
+      </div>
+
+      <!-- Gmail Setup & Candidate Capsule -->
+      <div class="flex items-center space-x-3">
+        <button id="btnOpenEmailModal" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 transition">
+          <i data-lucide="mail" class="w-3.5 h-3.5 text-blue-400"></i>
+          <span id="gmailStatusText">Setup Gmail Dispatcher</span>
+        </button>
+
+        <button id="btnOpenOutboxModal" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 transition">
+          <i data-lucide="send" class="w-3.5 h-3.5 text-cyan-400"></i>
+          <span>Outbox History</span>
+        </button>
+
+        <div class="hidden md:flex flex-col text-right text-[11px] leading-tight">
+          <span class="font-bold text-slate-200">Vinayak Gangan</span>
+          <span class="text-emerald-400 font-mono text-[10px]">+234 904 511 4418 (NG) &bull; +91 91677 92646 (WA)</span>
+        </div>
+
+        <div class="h-9 w-9 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-blue-400 font-bold text-sm shadow cursor-pointer" title="Vinayak Gangan | Call: +234 904 511 4418 | WhatsApp: +91 91677 92646 | vinayak.gangan14@gmail.com">
+          VG
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Criteria & Autopilot Ribbon -->
+  <div class="bg-slate-950 border-b border-slate-800/80 px-4 py-2.5">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between text-xs gap-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="font-semibold text-slate-400 uppercase tracking-wider text-[11px]">Strict JEV Filters:</span>
+        <span class="px-2.5 py-1 rounded-md bg-blue-900/30 border border-blue-700/40 text-blue-300">
+          🇮🇳 India: <strong>> ₹70 Lakhs CTC</strong>
+        </span>
+        <span class="px-2.5 py-1 rounded-md bg-indigo-900/30 border border-indigo-700/40 text-indigo-300">
+          🇪🇺 Western (Ireland/EU): <strong>Visa Sponsorship Required</strong>
+        </span>
+        <span class="px-2.5 py-1 rounded-md bg-amber-900/30 border border-amber-700/40 text-amber-300">
+          🌍 Africa: <strong>East Africa Preferred</strong> (Kenya, Tanzania)
+        </span>
+        <span class="px-2.5 py-1 rounded-md bg-teal-900/30 border border-teal-700/40 text-teal-300">
+          🇸🇬 Asia: <strong>Singapore / Vietnam with Sponsor</strong>
+        </span>
+        <span class="px-2.5 py-1 rounded-md bg-emerald-950/40 border border-emerald-700/40 text-emerald-300 font-semibold">
+          ⏱️ Freshness: <strong>&le; 9 Days Active Window</strong>
+        </span>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <!-- Autonomous Auto-Apply Button -->
+        <button id="btnLaunchAutopilot" class="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs shadow-lg shadow-emerald-500/20 transition transform active:scale-95">
+          <i data-lucide="zap" class="w-3.5 h-3.5 fill-current"></i>
+          <span>Auto-Apply (JEV 70%+)</span>
+        </button>
+
+        <button id="btnHarvest" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-medium transition shadow text-xs">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+          <span>Sync Fresh Jobs</span>
+        </button>
+
+        <button id="btnAddJobModal" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-medium transition text-xs">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+          <span>Add Custom Job</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content Layout -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- Left Column: Pipeline & Job List (5 cols) -->
+    <section class="lg:col-span-5 flex flex-col space-y-4">
+      <!-- KPI Stats Bar -->
+      <div class="grid grid-cols-3 gap-2">
+        <div class="bg-slate-800/60 border border-slate-700/60 rounded-xl p-3 text-center">
+          <div id="statTotal" class="text-xl font-bold text-white">0</div>
+          <div class="text-[11px] text-slate-400 uppercase tracking-wider">Total Scanned</div>
+        </div>
+        <div class="bg-slate-800/60 border border-emerald-700/40 rounded-xl p-3 text-center">
+          <div id="statQualified" class="text-xl font-bold text-emerald-400">0</div>
+          <div class="text-[11px] text-slate-400 uppercase tracking-wider">Jev 70%+ Ready</div>
+        </div>
+        <div class="bg-slate-800/60 border border-cyan-700/40 rounded-xl p-3 text-center">
+          <div id="statApplied" class="text-xl font-bold text-cyan-400">0</div>
+          <div class="text-[11px] text-slate-400 uppercase tracking-wider">Applied / Sent</div>
+        </div>
+      </div>
+
+      <!-- Filters & Search Toolbar -->
+      <div class="bg-slate-800/60 border border-slate-700/60 rounded-xl p-3 space-y-2">
+        <div class="flex gap-2">
+          <select id="marketFilter" class="bg-slate-900 border border-slate-700 text-slate-200 text-xs rounded-lg px-2.5 py-2 flex-1 focus:outline-none focus:ring-1 focus:ring-blue-500">
+            <option value="ALL">All Markets</option>
+            <option value="INDIA">India (> ₹70 Lakhs)</option>
+            <option value="WESTERN">Western (Ireland / UK / Canada)</option>
+            <option value="EAST_AFRICA">East Africa (Kenya / Tanzania / Uganda)</option>
+            <option value="ASIA">Asia (Singapore / Vietnam)</option>
+          </select>
+          <select id="statusFilter" class="bg-slate-900 border border-slate-700 text-slate-200 text-xs rounded-lg px-2.5 py-2 flex-1 focus:outline-none focus:ring-1 focus:ring-blue-500">
+            <option value="ALL">All Pipeline Stages</option>
+            <option value="JEV_QUALIFIED">Jev Qualified</option>
+            <option value="TAILORED">Tailored Documents Ready</option>
+            <option value="APPLIED">Applied / Dispatched</option>
+            <option value="FILTERED_OUT">Filtered Out (Stale / Low Comp)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Jobs Scroll List -->
+      <div id="jobsListContainer" class="flex-1 space-y-3 overflow-y-auto max-h-[750px] pr-1">
+        <div class="text-center py-12 text-slate-500 text-sm">Loading market jobs...</div>
+      </div>
+    </section>
+
+    <!-- Right Column: Detail & Application Workspace (7 cols) -->
+    <section class="lg:col-span-7 flex flex-col space-y-4">
+      <div id="emptyWorkspacePrompt" class="bg-slate-800/40 border border-slate-800 rounded-2xl p-12 text-center text-slate-400 flex flex-col items-center justify-center min-h-[500px]">
+        <i data-lucide="compass" class="w-12 h-12 text-slate-600 mb-3"></i>
+        <h3 class="text-base font-semibold text-slate-200">Select an Evaluated Job</h3>
+        <p class="text-xs text-slate-500 mt-1 max-w-sm">Choose any opportunity from the left panel to inspect Jev's System-One reasoning, preview tailored documents, or trigger direct email dispatch.</p>
+      </div>
+
+      <!-- Active Job Workspace Card -->
+      <div id="activeJobCard" class="hidden flex-col space-y-4">
+        <!-- Job Banner -->
+        <div class="bg-slate-800/80 border border-slate-700/80 rounded-2xl p-5 shadow-lg">
+          <div class="flex items-start justify-between gap-4">
+            <div>
+              <div class="flex items-center gap-2 mb-1">
+                <span id="activeJobMarket" class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded bg-blue-900/60 text-blue-300 border border-blue-700/50">Market</span>
+                <span id="activeJobFreshness" class="px-2 py-0.5 text-[10px] font-bold rounded bg-emerald-950 text-emerald-400 border border-emerald-700/50">🟢 Fresh</span>
+                <span id="activeJobStatus" class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded bg-indigo-900/60 text-indigo-300 border border-indigo-700/50">Status</span>
+              </div>
+              <h2 id="activeJobTitle" class="text-xl font-bold text-white tracking-tight">Job Title</h2>
+              <div class="text-sm text-slate-300 mt-0.5 flex flex-wrap items-center gap-y-1 gap-x-3">
+                <span id="activeJobCompany" class="font-medium text-blue-400">Company</span>
+                <span>•</span>
+                <span id="activeJobLocation" class="text-slate-400">Location</span>
+              </div>
+            </div>
+
+            <!-- Jev Fit Score Badge -->
+            <div class="text-right flex flex-col items-end">
+              <div class="text-xs text-slate-400 uppercase tracking-wider">Jev Match</div>
+              <div id="activeJobFitScore" class="text-2xl font-black text-emerald-400">92%</div>
+              <div id="activeJobDecision" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-900/50 text-emerald-300 border border-emerald-700/50 mt-1">APPLY_HIGH_PRIORITY</div>
+            </div>
+          </div>
+
+          <!-- Metadata & Compensation Strip -->
+          <div class="mt-4 pt-3 border-t border-slate-700/60 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+            <div>
+              <span class="text-slate-400 block text-[11px]">Stated Compensation:</span>
+              <span id="activeJobSalary" class="font-semibold text-slate-200">Salary</span>
+            </div>
+            <div>
+              <span class="text-slate-400 block text-[11px]">Sponsorship / Relocation:</span>
+              <span id="activeJobSponsor" class="font-semibold text-slate-200">Sponsorship Info</span>
+            </div>
+            <div>
+              <span class="text-slate-400 block text-[11px]">Recruiter / Contact:</span>
+              <span id="activeJobContact" class="font-semibold text-slate-200">Contact</span>
+            </div>
+          </div>
+
+          <!-- JEV Noul Primitives Diagnostics -->
+          <div class="mt-4 bg-slate-900/90 border border-slate-700/60 rounded-xl p-3.5 text-xs">
+            <div class="font-bold text-slate-300 flex items-center justify-between mb-2">
+              <span class="flex items-center gap-1.5">
+                <i data-lucide="cpu" class="w-3.5 h-3.5 text-cyan-400"></i>
+                <span>Jev System-One Boolean Gates (Noul Diagnostics)</span>
+              </span>
+              <span class="text-[11px] text-slate-500 font-normal">Sub-100ms non-autoregressive pass</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-[11px]" id="jevGatesContainer">
+              <!-- Dynamically populated gates -->
+            </div>
+            <div id="jevHighlightsBox" class="mt-2.5 pt-2 border-t border-slate-800 text-[11px] text-slate-400">
+              <!-- Qualification bullets -->
+            </div>
+          </div>
+
+          <!-- Action Buttons Strip -->
+          <div class="mt-4 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-700/60">
+            <div class="flex items-center gap-2">
+              <button id="btnGenerateDocs" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs shadow transition">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                <span>Tailor CV & Letter</span>
+              </button>
+              <button id="btnSendApplicationEmail" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs shadow transition">
+                <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                <span>Send Application Mail</span>
+              </button>
+              <button id="btnFollowUpDrafter" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-200 font-semibold text-xs transition">
+                <i data-lucide="mail" class="w-3.5 h-3.5"></i>
+                <span>Follow-Up Drafter</span>
+              </button>
+            </div>
+
+            <!-- Pipeline Status Change -->
+            <div class="flex items-center gap-2">
+              <span class="text-xs text-slate-400">Status:</span>
+              <select id="updateStatusSelect" class="bg-slate-900 border border-slate-700 text-slate-200 text-xs rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-blue-500">
+                <option value="JEV_QUALIFIED">Jev Qualified</option>
+                <option value="TAILORED">Tailored</option>
+                <option value="APPLIED">Applied (Set Follow-Up)</option>
+                <option value="INTERVIEW_SCHEDULED">Interview</option>
+                <option value="OFFER_RECEIVED">Offer</option>
+                <option value="FILTERED_OUT">Filtered Out</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Document Viewer Tabs -->
+        <div class="bg-slate-800/80 border border-slate-700/80 rounded-2xl flex-1 flex flex-col overflow-hidden shadow-lg">
+          <div class="flex items-center justify-between border-b border-slate-700 px-4 pt-2 bg-slate-900/60">
+            <div class="flex space-x-1">
+              <button id="tabCoverLetter" class="doc-tab active px-4 py-2.5 text-xs font-semibold rounded-t-lg border-b-2 border-blue-500 text-blue-400">
+                Tailored Cover Letter
+              </button>
+              <button id="tabResume" class="doc-tab px-4 py-2.5 text-xs font-semibold rounded-t-lg border-b-2 border-transparent text-slate-400 hover:text-slate-200">
+                Tailored ATS Resume
+              </button>
+              <button id="tabFollowUp" class="doc-tab px-4 py-2.5 text-xs font-semibold rounded-t-lg border-b-2 border-transparent text-slate-400 hover:text-slate-200">
+                Recruiter Follow-Up Mail
+              </button>
+            </div>
+
+            <div class="flex items-center space-x-2 pb-1.5">
+              <button id="btnCopyDoc" class="text-xs flex items-center gap-1 px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition" title="Copy to clipboard">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                <span>Copy</span>
+              </button>
+              <a id="btnOpenHtml" href="#" target="_blank" class="text-xs flex items-center gap-1 px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition" title="Open or download genuine PDF">
+                <i data-lucide="file-text" class="w-3.5 h-3.5 text-red-400"></i>
+                <span>Download PDF</span>
+              </a>
+            </div>
+          </div>
+
+          <!-- Document Render Area -->
+          <div id="documentContentBox" class="p-6 overflow-y-auto max-h-[550px] bg-slate-950 text-slate-200 font-mono text-xs leading-relaxed whitespace-pre-wrap select-all">
+            Click "Tailor CV & Cover Letter" to generate ATS-aligned documents for this role.
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Gmail Configuration Modal -->
+  <div id="emailConfigModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-6 shadow-2xl">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <div class="flex items-center gap-2">
+          <i data-lucide="mail" class="w-5 h-5 text-blue-400"></i>
+          <h3 class="font-bold text-white text-base">Gmail SMTP Configuration</h3>
+        </div>
+        <button id="btnCloseEmailModal" class="text-slate-400 hover:text-white">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="my-3 p-3 rounded-xl bg-blue-950/40 border border-blue-800/40 text-xs text-blue-200">
+        <strong>How to connect your personal Gmail:</strong>
+        <ol class="list-decimal pl-4 mt-1 space-y-1 text-slate-300 text-[11px]">
+          <li>Go to <a href="https://myaccount.google.com/apppasswords" target="_blank" class="text-cyan-400 underline font-semibold">myaccount.google.com/apppasswords</a>.</li>
+          <li>Create an App Password named <strong>"Job Hunter Portal"</strong>.</li>
+          <li>Paste the 16-character generated password below.</li>
+        </ol>
+      </div>
+
+      <form id="emailConfigForm" class="space-y-3 text-xs">
+        <div>
+          <label class="block text-slate-400 mb-1">Your Gmail Address</label>
+          <input type="email" id="cfgEmail" required value="vinayak.gangan14@gmail.com" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-white">
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Google App Password (16 characters)</label>
+          <input type="password" id="cfgAppPassword" placeholder="e.g. abcd efgh ijkl mnop" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-white font-mono">
+          <span id="currentMaskedPass" class="text-[11px] text-emerald-400 mt-1 block"></span>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-slate-400 mb-1">Daily Sending Limit</label>
+            <input type="number" id="cfgDailyLimit" value="15" min="1" max="30" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-white">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Min JEV Score for Auto-Send</label>
+            <input type="number" id="cfgMinScore" value="70" min="50" max="95" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-white">
+          </div>
+        </div>
+
+        <div class="p-3 rounded-lg bg-slate-900/90 border border-slate-800 text-xs space-y-1.5">
+          <div class="font-semibold text-slate-200 flex items-center justify-between">
+            <span>Direct Recruiter Contacts (Attached to all Outbound Emails & PDFs):</span>
+            <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 text-[10px] font-semibold border border-emerald-500/30">Active</span>
+          </div>
+          <div class="text-[11px] text-slate-300 space-y-0.5">
+            <div>&bull; <strong>Nigeria Mobile:</strong> <span class="font-mono text-white font-medium">+234 904 511 4418</span></div>
+            <div>&bull; <strong>India & WhatsApp:</strong> <span class="font-mono text-emerald-400 font-semibold">+91 91677 92646</span> <span class="text-[10px] text-slate-400">(Direct Phone & WhatsApp Enabled)</span></div>
+            <div>&bull; <strong>Email:</strong> <span class="font-mono text-white">vinayak.gangan14@gmail.com</span></div>
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-800 flex items-center justify-between">
+          <button type="button" id="btnTestEmail" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-400 border border-cyan-800/40 text-xs font-semibold transition">
+            Test Send to My Gmail
+          </button>
+          <div class="flex gap-2">
+            <button type="button" id="btnCancelEmailModal" class="px-4 py-2 rounded-lg bg-slate-800 text-slate-300">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold">Save Settings</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Outbox History Modal -->
+  <div id="outboxModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-6 shadow-2xl flex flex-col max-h-[80vh]">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <div class="flex items-center gap-2">
+          <i data-lucide="send" class="w-5 h-5 text-cyan-400"></i>
+          <h3 class="font-bold text-white text-base">Outbox History & Delivery Log</h3>
+        </div>
+        <button id="btnCloseOutboxModal" class="text-slate-400 hover:text-white">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div id="outboxContainer" class="my-4 overflow-y-auto flex-1 space-y-2 text-xs pr-1">
+        <!-- Rendered dynamically -->
+        <div class="text-center py-8 text-slate-500">No sent emails recorded yet.</div>
+      </div>
+
+      <div class="pt-2 border-t border-slate-800 flex justify-end">
+        <button id="btnCloseOutboxModal2" class="px-4 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-xs">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Custom Job Modal -->
+  <div id="customJobModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-xl w-full p-6 shadow-2xl">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <h3 class="font-bold text-white text-base">Add Job to JEV Harvester</h3>
+        <button id="btnCloseModal" class="text-slate-400 hover:text-white">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="customJobForm" class="mt-4 space-y-3 text-xs">
+        <div>
+          <label class="block text-slate-400 mb-1">Job Title</label>
+          <input type="text" id="custTitle" required placeholder="e.g. Plant Operations Director" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-white">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-slate-400 mb-1">Company</label>
+            <input type="text" id="custCompany" required placeholder="e.g. Sika Ltd." class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-white">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Location / Market</label>
+            <input type="text" id="custLocation" required placeholder="e.g. Nairobi, Kenya or Dublin, Ireland" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-white">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-slate-400 mb-1">Salary / Compensation</label>
+            <input type="text" id="custSalary" placeholder="e.g. ₹85 Lakhs or €90,000" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-white">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Contact Email (for Auto-Apply)</label>
+            <input type="email" id="custContact" placeholder="recruiter@company.com" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-white">
+          </div>
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Job Description & Requirements</label>
+          <textarea id="custDesc" rows="4" placeholder="Paste the job description or bullet points here..." class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-white font-sans"></textarea>
+        </div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" id="btnCancelModal" class="px-4 py-2 rounded-lg bg-slate-800 text-slate-300">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold">Evaluate with JEV</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
