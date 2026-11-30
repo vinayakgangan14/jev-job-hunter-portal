@@ -93,7 +93,22 @@ app.mount("/docs_output", StaticFiles(directory=docs_dir), name="docs_output")
 @app.get("/")
 def get_index():
     index_file = os.path.join(frontend_dir, "index.html")
-    return FileResponse(index_file)
+    if os.path.exists(index_file):
+        return FileResponse(index_file)
+    public_file = os.path.join(project_dir, "public", "index.html")
+    if os.path.exists(public_file):
+        return FileResponse(public_file)
+    return HTMLResponse("<h1>JEV Job Hunter Portal</h1><p>Loading application...</p>")
+
+@app.get("/api")
+def get_api_root():
+    return {
+        "status": "online",
+        "service": "JEV Global Job Hunter & Autonomous Application CRM",
+        "version": "2.4.0",
+        "candidate": "Vinayak Gangan",
+        "endpoints": ["/api/jobs", "/api/profile", "/api/email/config", "/api/stats"]
+    }
 
 @app.get("/api/profile")
 def get_profile():
