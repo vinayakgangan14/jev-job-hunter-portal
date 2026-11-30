@@ -1,4 +1,4 @@
-﻿"""
+"""
 Vercel Serverless Entrypoint for JEV Global Job Hunter & Autonomous CRM.
 Exposes the FastAPI 'app' instance for Vercel's Python runtime.
 """
