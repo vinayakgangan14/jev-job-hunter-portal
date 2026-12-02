@@ -294,7 +294,9 @@ def run_autonomous_autopilot():
 
 @api_router.get("/email/config")
 def get_email_config():
-    return mailer.get_config()
+    cfg = dict(mailer.get_config())
+    cfg.pop("app_password", None)
+    return cfg
 
 @api_router.post("/email/config")
 def save_email_config(cfg: Dict[str, Any] = Body(...)):
