@@ -98,6 +98,19 @@ if os.path.exists(docs_dir):
 # Middleware: Normalize paths rewritten by Vercel serverless gateway
 @app.middleware("http")
 async def vercel_path_normalizer(request: Request, call_next):
+    from urllib.parse import parse_qsl, urlencode
+    qs = request.scope.get("query_string", b"").decode("latin-1")
+    if "__p=" in qs:
+        pairs = parse_qsl(qs, keep_blank_values=True)
+        orig = next((v for k, v in pairs if k == "__p"), None)
+        rest = [(k, v) for k, v in pairs if k not in ("__p", "path")]
+        if orig:
+            if not orig.startswith("/"):
+                orig = "/" + orig
+            request.scope["path"] = orig
+            request.scope["raw_path"] = orig.encode()
+            request.scope["query_string"] = urlencode(rest).encode()
+            return await call_next(request)
     path = request.scope.get("path", "")
     if path.startswith("/api/index.py/"):
         request.scope["path"] = path[len("/api/index.py"):]

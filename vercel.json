@@ -1,29 +1,14 @@
 {
   "functions": {
     "api/index.py": {
-      "includeFiles": "{data/**,backend/**}"
+      "includeFiles": "{data/**,backend/**,public/**}"
     }
   },
   "rewrites": [
-    {
-      "source": "/api",
-      "destination": "/api/index.py"
-    },
-    {
-      "source": "/api/(.*)",
-      "destination": "/api/index.py"
-    },
-    {
-      "source": "/docs_output/(.*)",
-      "destination": "/api/index.py"
-    },
-    {
-      "source": "/docs",
-      "destination": "/api/index.py"
-    },
-    {
-      "source": "/openapi.json",
-      "destination": "/api/index.py"
-    }
+    { "source": "/api", "destination": "/api/index.py?__p=/api" },
+    { "source": "/api/:path*", "destination": "/api/index.py?__p=/api/:path*" },
+    { "source": "/docs_output/:path*", "destination": "/api/index.py?__p=/docs_output/:path*" },
+    { "source": "/docs", "destination": "/api/index.py?__p=/docs" },
+    { "source": "/openapi.json", "destination": "/api/index.py?__p=/openapi.json" }
   ]
 }
