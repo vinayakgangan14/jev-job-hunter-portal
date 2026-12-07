@@ -83,6 +83,7 @@ function bindEvents() {
 async function loadJobs() {
   try {
     const res = await fetch("/api/jobs");
+    if (!res.ok) throw new Error("Could not load saved jobs.");
     allJobs = await res.json();
     updateKpis();
     applyFilters();
@@ -206,14 +207,11 @@ async function sendSingleApplicationMail() {
   btn.disabled = true;
 
   try {
-    const res = await fetch(`/api/jobs/${selectedJobId}/send-email`, { method: "POST" });
+    const res = await fetch(`/api/jobs/${encodeURIComponent(job.id)}/send-email`, { method: "POST" });
     const data = await res.json();
+    if (!res.ok || !data.success) throw new Error(data.detail || "Application email could not be sent.");
+    refreshSavedJob(data.job);
     alert(data.message);
-    job.status = "APPLIED";
-    document.getElementById("activeJobStatus").innerText = "APPLIED";
-    document.getElementById("updateStatusSelect").value = "APPLIED";
-    updateKpis();
-    applyFilters();
   } catch (err) {
     alert("Send error: " + err.message);
   } finally {
@@ -263,7 +261,7 @@ function updateKpis() {
   }).length;
   document.getElementById("statQualified").innerText = qualified;
 
-  const applied = allJobs.filter(j => ["APPLIED", "INTERVIEW_SCHEDULED"].includes(j.status)).length;
+  const applied = allJobs.filter(j => j.applied_date || ["APPLIED", "INTERVIEW_SCHEDULED", "OFFER_RECEIVED"].includes(j.status)).length;
   document.getElementById("statApplied").innerText = applied;
 }
 
@@ -539,22 +537,36 @@ function copyCurrentDoc() {
   });
 }
 
+function refreshSavedJob(savedJob) {
+  allJobs = allJobs.map(job => job.id === savedJob.id ? savedJob : job);
+  if (selectedJobId === savedJob.id) {
+    document.getElementById("activeJobStatus").innerText = savedJob.status;
+    document.getElementById("updateStatusSelect").value = savedJob.status;
+  }
+  updateKpis();
+  applyFilters();
+}
+
 async function updateJobStatus() {
-  if (!selectedJobId) return;
-  const newStatus = document.getElementById("updateStatusSelect").value;
+  const job = allJobs.find(job => job.id === selectedJobId);
+  if (!job) return;
+  const select = document.getElementById("updateStatusSelect");
+  const newStatus = select.value;
+  select.disabled = true;
   try {
-    await fetch(`/api/jobs/${selectedJobId}/status`, {
+    const res = await fetch(`/api/jobs/${encodeURIComponent(job.id)}/status`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status: newStatus })
     });
-    const job = allJobs.find(j => j.id === selectedJobId);
-    if (job) job.status = newStatus;
-    document.getElementById("activeJobStatus").innerText = newStatus;
-    updateKpis();
-    applyFilters();
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Could not save status.");
+    refreshSavedJob(data.job);
   } catch (err) {
+    if (selectedJobId === job.id) select.value = job.status;
     alert("Failed to update status: " + err.message);
+  } finally {
+    select.disabled = false;
   }
 }
 
@@ -566,6 +578,7 @@ async function runHarvest() {
   try {
     const res = await fetch("/api/scrape/run", { method: "POST" });
     const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Sync could not save jobs.");
     alert(data.message);
     await loadJobs();
   } catch (err) {

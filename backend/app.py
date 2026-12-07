@@ -7,6 +7,7 @@ import os
 import sys
 import json
 import shutil
+import tempfile
 from typing import Optional, Dict, Any, List
 
 backend_dir = os.path.dirname(os.path.abspath(__file__))
@@ -41,28 +42,33 @@ app.add_middleware(
 
 is_vercel = os.environ.get("VERCEL") == "1"
 
-if is_vercel:
-    tmp_docs = "/tmp/generated_docs"
-    tmp_db = "/tmp/jobs.db"
-    tmp_cfg = "/tmp/email_config.json"
-    
-    os.makedirs(tmp_docs, exist_ok=True)
-    
-    bundled_db = os.path.join(project_dir, "data", "jobs.db")
-    if (not os.path.exists(tmp_db) or os.path.getsize(tmp_db) == 0) and os.path.exists(bundled_db):
-        shutil.copy2(bundled_db, tmp_db)
-        
-    bundled_cfg = os.path.join(project_dir, "data", "email_config.json")
-    if not os.path.exists(tmp_cfg) and os.path.exists(bundled_cfg):
-        shutil.copy2(bundled_cfg, tmp_cfg)
-        
-    docs_dir = tmp_docs
-    db_path = tmp_db
-    cfg_path = tmp_cfg
-else:
-    docs_dir = os.path.join(project_dir, "data", "generated_docs")
-    db_path = os.path.join(project_dir, "data", "jobs.db")
-    cfg_path = os.path.join(project_dir, "data", "email_config.json")
+database_url = os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL")
+if os.environ.get("VERCEL_ENV") and not database_url:
+    raise RuntimeError("Set DATABASE_URL to a persistent PostgreSQL database before deploying the portal.")
+
+seed_db = os.path.join(project_dir, "data", "jobs.db")
+data_dir = os.environ.get("JEV_DATA_DIR")
+if not data_dir:
+    if database_url and is_vercel:
+        data_dir = "/tmp/jev-portal"
+    elif is_vercel:
+        data_dir = os.path.join(project_dir, ".jev-data")
+    else:
+        data_dir = os.path.join(project_dir, "data")
+
+docs_dir = os.path.join(data_dir, "generated_docs")
+cfg_path = os.path.join(data_dir, "email_config.json")
+db_path = seed_db if database_url else os.path.join(data_dir, "jobs.db")
+
+os.makedirs(data_dir, exist_ok=True)
+if not database_url and not os.path.exists(db_path) and os.path.exists(seed_db):
+    with tempfile.NamedTemporaryFile(dir=data_dir) as target, open(seed_db, "rb") as source:
+        shutil.copyfileobj(source, target)
+        target.flush()
+        try:
+            os.link(target.name, db_path)
+        except FileExistsError:
+            pass
 
 frontend_dir = os.path.join(project_dir, "frontend")
 public_dir = os.path.join(project_dir, "public")
@@ -74,8 +80,8 @@ os.makedirs(docs_dir, exist_ok=True)
 jev_engine = JevDecisionEngine()
 scraper_hub = ScraperHub()
 doc_generator = DocumentGenerator(output_dir=docs_dir)
-crm = CRMTracker(db_path=db_path)
-mailer = GmailDispatcher(config_path=cfg_path)
+crm = CRMTracker(db_path=db_path, database_url=database_url)
+mailer = GmailDispatcher(config_path=cfg_path, log_to_file=False)
 
 def sync_fresh_catalog():
     jobs = scraper_hub.get_all_jobs(include_live=True)
@@ -236,9 +242,15 @@ def send_single_application_email(job_id: str):
         resume_pdf_path=paths["resume_pdf"]
     )
     if result.get("success"):
-        crm.update_status(job_id, "APPLIED", notes=f"Dispatched via Gmail to {job.get('contact_email')}")
-        return {"success": True, "message": f"Application email dispatched to {job.get('contact_email')}!"}
+        crm.update_status(job_id, "APPLIED", notes=f"Dispatched via Gmail to {job.get('contact_email')}", sent_entry=result["log"])
+        return {
+            "success": True,
+            "message": f"Application email dispatched to {job.get('contact_email')}!",
+            "job": crm.get_job_by_id(job_id),
+        }
     else:
+        if result.get("log"):
+            crm.log_application_failure(result["log"])
         raise HTTPException(status_code=400, detail=result.get("error", "Failed to send email"))
 
 @api_router.post("/autopilot/run")
@@ -274,10 +286,12 @@ def run_autonomous_autopilot():
                     resume_pdf_path=paths["resume_pdf"]
                 )
                 if send_res.get("success"):
-                    crm.update_status(job["id"], "APPLIED", notes=f"Autonomous Gmail dispatch to {job.get('contact_email')}")
+                    crm.update_status(job["id"], "APPLIED", notes=f"Autonomous Gmail dispatch to {job.get('contact_email')}", sent_entry=send_res["log"])
                     dispatched_count += 1
                     logs.append(f"Auto-Sent: {job['title']} at {job['company']} ({job.get('contact_email')})")
                 else:
+                    if send_res.get("log"):
+                        crm.log_application_failure(send_res["log"])
                     crm.update_status(job["id"], "TAILORED", notes=f"Email dispatch error: {send_res.get('error')}")
                     logs.append(f"Prepared (Send Error): {job['title']} - {send_res.get('error')}")
             else:
@@ -312,7 +326,10 @@ def test_email_connection():
 
 @api_router.get("/autopilot/outbox")
 def get_outbox():
-    return mailer.get_outbox_logs()
+    logs = crm.get_outbox_logs()
+    if not is_vercel and data_dir == os.path.join(project_dir, "data"):
+        logs.extend(mailer.get_outbox_logs())
+    return logs[:100]
 
 @api_router.post("/jobs/{job_id}/status")
 def update_job_status(job_id: str, payload: Dict[str, Any] = Body(...)):
@@ -320,8 +337,9 @@ def update_job_status(job_id: str, payload: Dict[str, Any] = Body(...)):
     notes = payload.get("notes")
     if not new_status:
         raise HTTPException(status_code=400, detail="Missing status")
-    crm.update_status(job_id, new_status, notes)
-    return {"message": f"Job {job_id} updated to {new_status}"}
+    if not crm.update_status(job_id, new_status, notes):
+        raise HTTPException(status_code=404, detail="Job not found")
+    return {"message": f"Job {job_id} updated to {new_status}", "job": crm.get_job_by_id(job_id)}
 
 @api_router.get("/jobs/{job_id}/follow-up")
 def get_followup_email(job_id: str, stage: int = 1):

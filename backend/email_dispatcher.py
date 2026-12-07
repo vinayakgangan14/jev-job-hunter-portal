@@ -21,8 +21,9 @@ CONFIG_FILE = "data/email_config.json"
 OUTBOX_LOG_FILE = "data/outbox_log.json"
 
 class GmailDispatcher:
-    def __init__(self, config_path: str = CONFIG_FILE):
+    def __init__(self, config_path: str = CONFIG_FILE, *, log_to_file: bool = True):
         self.config_path = config_path
+        self.log_to_file = log_to_file
         self._ensure_config()
 
     def _ensure_config(self):
@@ -334,7 +335,8 @@ class GmailDispatcher:
                 "status": f"SENT_AUTONOMOUS ({len(attached_files)} PDFs)",
                 "timestamp": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
             }
-            self._log_outbox(log_entry)
+            if self.log_to_file:
+                self._log_outbox(log_entry)
             return {"success": True, "log": log_entry}
         except Exception as e:
             err_entry = {
@@ -343,8 +345,9 @@ class GmailDispatcher:
                 "status": f"FAILED: {str(e)}",
                 "timestamp": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
             }
-            self._log_outbox(err_entry)
-            return {"success": False, "error": str(e)}
+            if self.log_to_file:
+                self._log_outbox(err_entry)
+            return {"success": False, "error": str(e), "log": err_entry}
 
     def _get_outbox_path(self) -> str:
         if os.environ.get("VERCEL") == "1":
