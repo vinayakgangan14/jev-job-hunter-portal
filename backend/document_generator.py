@@ -282,7 +282,7 @@ Location: Nigeria | Open to Relocation
   <h2>Professional Experience</h2>
 
   <div class="page-break-avoid">
-    <div class="role-head">Operations Manager - Purechem Manufacturing Nigeria Ltd. (2023 - Present)</div>
+    <div class="role-head">Operations Manager - Purechem Manufacturing Nigeria Ltd. (2025 - Present)</div>
     <div class="role-sub">Nigeria | Chemical, Polymer & Adhesive Operations</div>
     <ul>
       <li>Direct end-to-end plant operations with total production throughput of <strong>2,000 MT per month</strong>.</li>
@@ -293,7 +293,7 @@ Location: Nigeria | Open to Relocation
   </div>
 
   <div class="page-break-avoid">
-    <div class="role-head">Technical Manager - Purechem Manufacturing Nigeria Ltd. (2021 - 2023)</div>
+    <div class="role-head">Technical Manager - Purechem Manufacturing Nigeria Ltd. (2024 - 2025)</div>
     <div class="role-sub">Nigeria | Process Engineering & Formulation Scale-Up</div>
     <ul>
       <li>Led technical development, formulation scale-up, and chemical manufacturing technical readiness.</li>
@@ -302,7 +302,7 @@ Location: Nigeria | Open to Relocation
   </div>
 
   <div class="page-break-avoid">
-    <div class="role-head">Plant Operations & Process Lead - Macro Polymers (2017 - 2021)</div>
+    <div class="role-head">Plant Operations & Process Lead - Macro Polymers (2021 - 2023)</div>
     <div class="role-sub">Pune, India | Polymer & Resin Manufacturing Facility</div>
     <ul>
       <li>Improved batch yield by <strong>200 kg on an 8 MT batch</strong> through stoichiometric control and cycle tuning.</li>
