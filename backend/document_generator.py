@@ -169,9 +169,9 @@ Location: Nigeria | Open to Relocation
 
         summary = (
             f"Results-driven Chemical Manufacturing & Operations Leader with extensive experience driving high-volume plant production "
-            f"(2,000 MT/month, 70+ headcount) across polymers, adhesives, sealants, and specialty chemicals. Proven track record of cycle-time "
+            f"across polymers, Emulsion, adhesives, sealants, and specialty chemicals. Proven track record of cycle-time "
             f"compression (36h to 28h), batch yield maximization (+200 kg/batch), and passing stringent IATF/ISO audits for global OEMs (Mercedes-Benz, Tata, Mahindra). "
-            f"Holds a B.E. in Chemical Engineering and Postgraduate qualifications in Data Science & Business Analytics from UT Austin."
+            f"Holds a B.E. in Chemical Engineering and MBA in Operations Management."
         )
 
         markdown_content = f"""# {self.name}
@@ -186,9 +186,9 @@ Location: Nigeria | Open to Relocation
 ---
 
 ## CORE COMPETENCIES & KEYWORDS
-* **Plant & Operations Leadership:** 2,000 MT/Month Production Capacity | 70+ Plant Workforce Management | 4 Direct Reports
+* **Plant & Operations Leadership:** Production Capacity | Plant Workforce Management | MIS Reports
 * **Process & Batch Optimization:** Batch Cycle Time Reduction (36h to 28h) | Yield Enhancement (+200kg/8MT) | Scrap Minimization
-* **Industry Focus:** Polymers, Resins, Adhesives & Sealants, Specialty & Construction Chemicals
+* **Industry Focus:** Polymers, Resins, Adhesives & Sealants, Emulsion, Paint, Specialty & Construction Chemicals
 * **Quality & Compliance:** IATF 16949 | ISO 9001 / ISO 14001 | Environmental Factory Clearances | OEM Audits (Mercedes-Benz, Tata, Mahindra)
 * **Technical & Analytics:** Chemical Reaction Engineering | Process Scale-Up | Predictive Modeling & Statistical Process Control (UT Austin)
 
@@ -197,7 +197,7 @@ Location: Nigeria | Open to Relocation
 ## PROFESSIONAL EXPERIENCE
 
 ### **Operations Manager** | Purechem Manufacturing Nigeria Ltd.
-*2023 - Present | Nigeria*
+*2025 - Present | Nigeria*
 * Lead full manufacturing operations across chemical, polymer, and adhesives lines with total monthly production throughput of **2,000 MT**.
 * Supervise **4 direct managerial reports** and lead **70+ employees** across production, quality assurance, maintenance, and logistics.
 * Engineered batch process and scheduling improvements that reduced cycle times from **36 hours down to 28 hours**, achieving a **~22% increase in line productivity**.
@@ -205,13 +205,13 @@ Location: Nigeria | Open to Relocation
 * Implemented structured EHS safety protocols and quality monitoring to ensure zero major lost-time incidents and 99.4% first-time-right batch conformity.
 
 ### **Technical Manager** | Purechem Manufacturing Nigeria Ltd.
-*2021 - 2023 | Nigeria*
+*2024 - 2025 | Nigeria*
 * Spearheaded technical readiness, formulation optimization, and manufacturing scale-up for new polymer, adhesive, and construction chemical product launches.
 * Partnered with cross-functional R&D and plant teams to troubleshoot viscosity, curing rate, and batch consistency issues.
 * Standardized standard operating procedures (SOPs) and operator training modules for high-shear mixing and reaction vessels.
 
 ### **Plant Operations & Process Lead** | Macro Polymers
-*2017 - 2021 | Pune, India*
+*2021 - 2023 | Pune, India*
 * Managed resin synthesis and polymer manufacturing operations for automotive, industrial coatings, and adhesive clients.
 * Improved batch yield by **200 kg on an 8 MT production batch** through stoichiometric optimization and temperature cycle tuning.
 * Successfully spearheaded plant preparations and cleared **IATF 16949 and ISO audits**, securing preferred supplier status.
