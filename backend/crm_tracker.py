@@ -4,19 +4,73 @@ Persists evaluated jobs, application statuses, tailored document links,
 and generates automated follow-up communications.
 """
 
+from contextlib import closing, contextmanager
 import sqlite3
 import json
 import datetime
 from typing import List, Dict, Any, Optional
 
+class PostgresCursor:
+    def __init__(self, cursor):
+        self.cursor = cursor
+
+    def execute(self, query, params=()):
+        self.cursor.execute(query.replace("?", "%s"), params)
+
+    def __getattr__(self, name):
+        return getattr(self.cursor, name)
+
+
 class CRMTracker:
-    def __init__(self, db_path: str = "data/jobs.db"):
+    def __init__(self, db_path: str = "data/jobs.db", database_url: Optional[str] = None):
         self.db_path = db_path
+        self.database_url = database_url
         self._init_db()
+        if database_url:
+            self._seed_database()
+
+    @contextmanager
+    def _cursor(self, write=False):
+        if self.database_url:
+            import psycopg
+
+            # Keep one set of SQL statements for SQLite and PostgreSQL.
+            with psycopg.connect(self.database_url, autocommit=not write) as conn:
+                with conn.cursor() as cursor:
+                    yield PostgresCursor(cursor)
+        else:
+            with closing(sqlite3.connect(self.db_path)) as conn, conn:
+                if write:
+                    conn.execute("BEGIN IMMEDIATE")
+                yield conn.cursor()
+
+    def _seed_database(self):
+        with self._cursor(write=True) as cursor:
+            cursor.execute("LOCK TABLE job_applications IN SHARE ROW EXCLUSIVE MODE")
+            cursor.execute("SELECT 1 FROM job_applications LIMIT 1")
+            if cursor.fetchone():
+                return
+            with closing(sqlite3.connect(self.db_path)) as seed:
+                rows = seed.execute("""
+                    SELECT id, title, company, location, market, salary, contact_person,
+                           contact_email, source, url, description, jev_evaluation, status,
+                           applied_date, follow_up_due_date, notes, created_at
+                    FROM job_applications
+                """)
+                for row in rows:
+                    cursor.execute("""
+                        INSERT INTO job_applications (
+                            id, title, company, location, market, salary, contact_person,
+                            contact_email, source, url, description, jev_evaluation, status,
+                            applied_date, follow_up_due_date, notes, created_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """, (*row[:-1], datetime.datetime.fromisoformat(row[-1]) if row[-1] else None))
+
 
     def _init_db(self):
-        with sqlite3.connect(self.db_path) as conn:
-            cursor = conn.cursor()
+        with self._cursor(write=True) as cursor:
+            if self.database_url:
+                cursor.execute("SELECT pg_advisory_xact_lock(73194201)")
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS job_applications (
                     id TEXT PRIMARY KEY,
@@ -38,12 +92,27 @@ class CRMTracker:
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )
             """)
-            conn.commit()
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS application_outbox (
+                    entry TEXT NOT NULL,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+
+    def get_outbox_logs(self):
+        with self._cursor() as cursor:
+            cursor.execute("SELECT entry FROM application_outbox ORDER BY created_at DESC LIMIT 100")
+            return [json.loads(row[0]) for row in cursor.fetchall()]
+
+    def log_application_failure(self, entry):
+        with self._cursor(write=True) as cursor:
+            cursor.execute("INSERT INTO application_outbox (entry) VALUES (?)", (json.dumps(entry),))
 
     def upsert_job(self, job: Dict[str, Any], jev_eval: Optional[Dict[str, Any]] = None, status: Optional[str] = None):
-        with sqlite3.connect(self.db_path) as conn:
-            cursor = conn.cursor()
-            
+        with self._cursor(write=True) as cursor:
+            if self.database_url:
+                cursor.execute("SELECT pg_advisory_xact_lock(73194202)")
+
             title_norm = job.get("title", "").strip().lower()
             company_norm = job.get("company", "").strip().lower()
             url_norm = job.get("url", "").strip()
@@ -53,8 +122,9 @@ class CRMTracker:
                 SELECT id, status, jev_evaluation FROM job_applications 
                 WHERE id = ? 
                    OR (LOWER(TRIM(title)) = ? AND LOWER(TRIM(company)) = ?)
-                   OR (? != '' AND url = ?)
-            """, (job["id"], title_norm, company_norm, url_norm, url_norm))
+                   OR (url = ? AND url <> '')
+                ORDER BY CASE WHEN id = ? THEN 0 ELSE 1 END, id
+            """, (job["id"], title_norm, company_norm, url_norm, job["id"]))
             row = cursor.fetchone()
 
             if row:
@@ -95,7 +165,11 @@ class CRMTracker:
                     url = excluded.url,
                     description = excluded.description,
                     jev_evaluation = excluded.jev_evaluation,
-                    status = excluded.status
+                    status = CASE
+                        WHEN job_applications.status IN ('APPLIED', 'INTERVIEW_SCHEDULED', 'OFFER_RECEIVED')
+                        THEN job_applications.status
+                        ELSE excluded.status
+                    END
             """, (
                 actual_id, job.get("title", ""), job.get("company", ""),
                 job.get("location", ""), job.get("market", "UNKNOWN"), job.get("salary", ""),
@@ -103,12 +177,10 @@ class CRMTracker:
                 job.get("source", ""), job.get("url", ""), job.get("description", ""),
                 jev_json, new_status
             ))
-            conn.commit()
+
 
     def get_all_jobs(self, status_filter: Optional[str] = None, market_filter: Optional[str] = None) -> List[Dict[str, Any]]:
-        with sqlite3.connect(self.db_path) as conn:
-            conn.row_factory = sqlite3.Row
-            cursor = conn.cursor()
+        with self._cursor() as cursor:
             
             query = "SELECT * FROM job_applications WHERE 1=1"
             params = []
@@ -127,7 +199,7 @@ class CRMTracker:
 
             results = []
             for r in rows:
-                item = dict(r)
+                item = dict(zip((column[0] for column in cursor.description), r))
                 if item.get("jev_evaluation"):
                     try:
                         item["jev_evaluation"] = json.loads(item["jev_evaluation"])
@@ -137,14 +209,12 @@ class CRMTracker:
             return results
 
     def get_job_by_id(self, job_id: str) -> Optional[Dict[str, Any]]:
-        with sqlite3.connect(self.db_path) as conn:
-            conn.row_factory = sqlite3.Row
-            cursor = conn.cursor()
+        with self._cursor() as cursor:
             cursor.execute("SELECT * FROM job_applications WHERE id = ?", (job_id,))
             row = cursor.fetchone()
             if not row:
                 return None
-            item = dict(row)
+            item = dict(zip((column[0] for column in cursor.description), row))
             if item.get("jev_evaluation"):
                 try:
                     item["jev_evaluation"] = json.loads(item["jev_evaluation"])
@@ -152,9 +222,8 @@ class CRMTracker:
                     pass
             return item
 
-    def update_status(self, job_id: str, new_status: str, notes: Optional[str] = None):
-        with sqlite3.connect(self.db_path) as conn:
-            cursor = conn.cursor()
+    def update_status(self, job_id: str, new_status: str, notes: Optional[str] = None, *, sent_entry=None):
+        with self._cursor(write=True) as cursor:
             now_str = datetime.datetime.now().strftime("%Y-%m-%d")
             
             if new_status == "APPLIED":
@@ -162,7 +231,8 @@ class CRMTracker:
                 follow_up_due = (datetime.datetime.now() + datetime.timedelta(days=7)).strftime("%Y-%m-%d")
                 cursor.execute("""
                     UPDATE job_applications
-                    SET status = ?, applied_date = ?, follow_up_due_date = ?, notes = COALESCE(?, notes)
+                    SET status = ?, applied_date = COALESCE(applied_date, ?),
+                        follow_up_due_date = COALESCE(follow_up_due_date, ?), notes = COALESCE(?, notes)
                     WHERE id = ?
                 """, (new_status, now_str, follow_up_due, notes, job_id))
             else:
@@ -171,7 +241,12 @@ class CRMTracker:
                     SET status = ?, notes = COALESCE(?, notes)
                     WHERE id = ?
                 """, (new_status, notes, job_id))
-            conn.commit()
+
+
+            updated = cursor.rowcount > 0
+            if updated and sent_entry:
+                cursor.execute("INSERT INTO application_outbox (entry) VALUES (?)", (json.dumps(sent_entry),))
+            return updated
 
     def generate_followup_email(self, job_id: str, follow_up_stage: int = 1) -> Dict[str, str]:
         """
@@ -223,8 +298,7 @@ class CRMTracker:
         return {"subject": subject, "body": body}
 
     def get_pipeline_summary(self) -> Dict[str, Any]:
-        with sqlite3.connect(self.db_path) as conn:
-            cursor = conn.cursor()
+        with self._cursor() as cursor:
             cursor.execute("SELECT status, COUNT(*) FROM job_applications GROUP BY status")
             status_counts = dict(cursor.fetchall())
             
