@@ -417,7 +417,7 @@ class ScraperHub:
                        f"&f_TPR=r604800&sortBy=DD&start={start}")
                 try:
                     req = urllib.request.Request(url, headers=headers)
-                    with urllib.request.urlopen(req, timeout=8) as r:
+                    with urllib.request.urlopen(req, timeout=4) as r:
                         soup = BeautifulSoup(r.read().decode("utf-8", errors="ignore"), "html.parser")
                 except Exception as ex:
                     print(f"[harvest] {kw}/{loc} start={start} failed: {ex}")
@@ -441,7 +441,7 @@ class ScraperHub:
                         return out
             return out
 
-        with ThreadPoolExecutor(max_workers=4) as ex:
+        with ThreadPoolExecutor(max_workers=8) as ex:
             results = list(ex.map(fetch, searches))
 
         live_jobs, seen = [], set()

@@ -35,7 +35,7 @@ class CRMTracker:
             import psycopg
 
             # Keep one set of SQL statements for SQLite and PostgreSQL.
-            with psycopg.connect(self.database_url, autocommit=not write) as conn:
+            with psycopg.connect(self.database_url, autocommit=not write, connect_timeout=5) as conn:
                 with conn.cursor() as cursor:
                     yield PostgresCursor(cursor)
         else:
@@ -109,75 +109,80 @@ class CRMTracker:
             cursor.execute("INSERT INTO application_outbox (entry) VALUES (?)", (json.dumps(entry),))
 
     def upsert_job(self, job: Dict[str, Any], jev_eval: Optional[Dict[str, Any]] = None, status: Optional[str] = None):
+        self.upsert_jobs([(job, jev_eval)], status=status)
+
+    def upsert_jobs(self, jobs, status: Optional[str] = None):
         with self._cursor(write=True) as cursor:
             if self.database_url:
                 cursor.execute("SELECT pg_advisory_xact_lock(73194202)")
+            for job, evaluation in jobs:
+                self._upsert_job(cursor, job, evaluation, status)
 
-            title_norm = job.get("title", "").strip().lower()
-            company_norm = job.get("company", "").strip().lower()
-            url_norm = job.get("url", "").strip()
+    def _upsert_job(self, cursor, job, jev_eval, status):
+        title_norm = job.get("title", "").strip().lower()
+        company_norm = job.get("company", "").strip().lower()
+        url_norm = job.get("url", "").strip()
 
-            # Check if job exists by ID, by (title + company), or by URL
-            cursor.execute("""
-                SELECT id, status, jev_evaluation FROM job_applications 
-                WHERE id = ? 
-                   OR (LOWER(TRIM(title)) = ? AND LOWER(TRIM(company)) = ?)
-                   OR (url = ? AND url <> '')
-                ORDER BY CASE WHEN id = ? THEN 0 ELSE 1 END, id
-            """, (job["id"], title_norm, company_norm, url_norm, job["id"]))
-            row = cursor.fetchone()
+        # Check if job exists by ID, by (title + company), or by URL
+        cursor.execute("""
+            SELECT id, status, jev_evaluation FROM job_applications
+            WHERE id = ?
+               OR (LOWER(TRIM(title)) = ? AND LOWER(TRIM(company)) = ?)
+               OR (url = ? AND url <> '')
+            ORDER BY CASE WHEN id = ? THEN 0 ELSE 1 END, id
+        """, (job["id"], title_norm, company_norm, url_norm, job["id"]))
+        row = cursor.fetchone()
 
-            if row:
-                actual_id = row[0]
-                prev_status = row[1]
-                # Preserve APPLIED / INTERVIEW statuses so candidate never re-applies or loses state
-                if prev_status in ["APPLIED", "INTERVIEW_SCHEDULED", "OFFER_RECEIVED"]:
-                    new_status = prev_status
-                else:
-                    new_status = status or prev_status
-                jev_json = json.dumps(jev_eval) if jev_eval else (row[2] or "{}")
+        if row:
+            actual_id = row[0]
+            prev_status = row[1]
+            # Preserve APPLIED / INTERVIEW statuses so candidate never re-applies or loses state
+            if prev_status in ["APPLIED", "INTERVIEW_SCHEDULED", "OFFER_RECEIVED"]:
+                new_status = prev_status
             else:
-                actual_id = job["id"]
-                new_status = status or "DISCOVERED"
-                if jev_eval:
-                    dec = jev_eval.get("decision", "")
-                    if dec.startswith("APPLY") or "AUTOPILOT" in dec:
-                        new_status = "JEV_QUALIFIED"
-                    elif dec.startswith("REJECT"):
-                        new_status = "FILTERED_OUT"
-                jev_json = json.dumps(jev_eval) if jev_eval else "{}"
+                new_status = status or prev_status
+            jev_json = json.dumps(jev_eval) if jev_eval else (row[2] or "{}")
+        else:
+            actual_id = job["id"]
+            new_status = status or "DISCOVERED"
+            if jev_eval:
+                dec = jev_eval.get("decision", "")
+                if dec.startswith("APPLY") or "AUTOPILOT" in dec:
+                    new_status = "JEV_QUALIFIED"
+                elif dec.startswith("REJECT"):
+                    new_status = "FILTERED_OUT"
+            jev_json = json.dumps(jev_eval) if jev_eval else "{}"
 
-            cursor.execute("""
-                INSERT INTO job_applications (
-                    id, title, company, location, market, salary,
-                    contact_person, contact_email, source, url, description,
-                    jev_evaluation, status
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT(id) DO UPDATE SET
-                    title = excluded.title,
-                    company = excluded.company,
-                    location = excluded.location,
-                    market = excluded.market,
-                    salary = excluded.salary,
-                    contact_person = excluded.contact_person,
-                    contact_email = excluded.contact_email,
-                    source = excluded.source,
-                    url = excluded.url,
-                    description = excluded.description,
-                    jev_evaluation = excluded.jev_evaluation,
-                    status = CASE
-                        WHEN job_applications.status IN ('APPLIED', 'INTERVIEW_SCHEDULED', 'OFFER_RECEIVED')
-                        THEN job_applications.status
-                        ELSE excluded.status
-                    END
-            """, (
-                actual_id, job.get("title", ""), job.get("company", ""),
-                job.get("location", ""), job.get("market", "UNKNOWN"), job.get("salary", ""),
-                job.get("contact_person", ""), job.get("contact_email", ""),
-                job.get("source", ""), job.get("url", ""), job.get("description", ""),
-                jev_json, new_status
-            ))
-
+        cursor.execute("""
+            INSERT INTO job_applications (
+                id, title, company, location, market, salary,
+                contact_person, contact_email, source, url, description,
+                jev_evaluation, status
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                title = excluded.title,
+                company = excluded.company,
+                location = excluded.location,
+                market = excluded.market,
+                salary = excluded.salary,
+                contact_person = excluded.contact_person,
+                contact_email = excluded.contact_email,
+                source = excluded.source,
+                url = excluded.url,
+                description = excluded.description,
+                jev_evaluation = excluded.jev_evaluation,
+                status = CASE
+                    WHEN job_applications.status IN ('APPLIED', 'INTERVIEW_SCHEDULED', 'OFFER_RECEIVED')
+                    THEN job_applications.status
+                    ELSE excluded.status
+                END
+        """, (
+            actual_id, job.get("title", ""), job.get("company", ""),
+            job.get("location", ""), job.get("market", "UNKNOWN"), job.get("salary", ""),
+            job.get("contact_person", ""), job.get("contact_email", ""),
+            job.get("source", ""), job.get("url", ""), job.get("description", ""),
+            jev_json, new_status
+        ))
 
     def get_all_jobs(self, status_filter: Optional[str] = None, market_filter: Optional[str] = None) -> List[Dict[str, Any]]:
         with self._cursor() as cursor:

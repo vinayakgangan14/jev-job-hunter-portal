@@ -1,7 +1,8 @@
 {
   "functions": {
     "api/index.py": {
-      "includeFiles": "{data/**,backend/**,public/**}"
+      "includeFiles": "{data/**,backend/**,public/**}",
+      "maxDuration": 60
     }
   },
   "rewrites": [
