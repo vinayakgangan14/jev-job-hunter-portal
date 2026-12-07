@@ -577,8 +577,13 @@ async function runHarvest() {
 
   try {
     const res = await fetch("/api/scrape/run", { method: "POST" });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || "Sync could not save jobs.");
+    const isJson = res.headers.get("content-type")?.includes("application/json");
+    const data = isJson ? await res.json() : null;
+    if (!res.ok || !data) {
+      throw new Error(data?.detail || (res.status === 504
+        ? "The job search timed out. Try again."
+        : `The server could not complete the sync (HTTP ${res.status}). Try again.`));
+    }
     alert(data.message);
     await loadJobs();
   } catch (err) {

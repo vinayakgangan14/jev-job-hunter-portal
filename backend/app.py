@@ -6,6 +6,7 @@ Full support for Vercel Serverless Function deployment and local environments.
 import os
 import sys
 import json
+import logging
 import shutil
 import tempfile
 from typing import Optional, Dict, Any, List
@@ -25,6 +26,8 @@ from scraper_hub import ScraperHub
 from document_generator import DocumentGenerator
 from crm_tracker import CRMTracker
 from email_dispatcher import GmailDispatcher
+
+logger = logging.getLogger(__name__)
 
 app = FastAPI(
     title="JEV Global Job Hunter & Autonomous Application CRM",
@@ -167,19 +170,25 @@ def get_job_detail(job_id: str):
 
 @api_router.post("/scrape/run")
 def run_scrape_and_jev():
-    jobs = scraper_hub.get_all_jobs(include_live=True)
-    results = []
-    for job in jobs:
-        jev_eval = jev_engine.evaluate_job(job)
-        crm.upsert_job(job, jev_eval.to_dict())
-        results.append({
-            "id": job["id"],
-            "title": job["title"],
-            "days_ago": job.get("days_ago", 0),
-            "decision": jev_eval.decision,
-            "fit_score": jev_eval.fit_score
-        })
-    return {"message": f"Successfully evaluated and synced {len(results)} fresh jobs.", "results": results}
+    try:
+        jobs = scraper_hub.get_all_jobs(include_live=True)
+        evaluated = [(job, jev_engine.evaluate_job(job).to_dict()) for job in jobs]
+        crm.upsert_jobs(evaluated)
+    except Exception:
+        logger.exception("Job sync failed")
+        raise HTTPException(status_code=503, detail="The portal could not save the job sync. Try again shortly.") from None
+
+    results = [{
+        "id": job["id"],
+        "title": job["title"],
+        "days_ago": job.get("days_ago", 0),
+        "decision": evaluation["decision"],
+        "fit_score": evaluation["fit_score"],
+    } for job, evaluation in evaluated]
+    live_count = sum(job.get("source") == "LinkedIn Live Harvester" for job, _ in evaluated)
+    message = (f"Synced {len(results)} jobs, including {live_count} live listings."
+               if live_count else "No live listings were returned. Saved jobs are still available.")
+    return {"message": message, "results": results}
 
 @api_router.post("/jobs/custom")
 def add_custom_job(job_data: Dict[str, Any] = Body(...)):
