@@ -45,7 +45,26 @@ app.add_middleware(
 
 is_vercel = os.environ.get("VERCEL") == "1"
 
-database_url = os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL")
+def _pick_database_url():
+    for name in ("POSTGRES_URL", "DATABASE_URL", "SUPABASE_DB_URL", "POSTGRES_PRISMA_URL"):
+        val = (os.environ.get(name) or "").strip().strip('"').strip("'")
+        if val.startswith(("postgres://", "postgresql://")):
+            # Direct db.<ref>.supabase.co hosts are IPv6-only and unreachable from Vercel.
+            if ".supabase.co" in val and "pooler.supabase.com" not in val:
+                print(f"[db] {name} uses the IPv6-only direct host; use the Supabase pooler URL instead.")
+                continue
+            print(f"[db] using {name}")
+            from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
+            parts = urlsplit(val)
+            q = [(k, v) for k, v in parse_qsl(parts.query) if k in ("sslmode", "connect_timeout", "options", "application_name")]
+            if not any(k == "sslmode" for k, _ in q):
+                q.append(("sslmode", "require"))
+            return urlunsplit(parts._replace(query=urlencode(q)))
+        elif val:
+            print(f"[db] ignoring {name}: not a postgres:// connection string")
+    return None
+
+database_url = _pick_database_url()
 if os.environ.get("VERCEL_ENV") and not database_url:
     raise RuntimeError("Set DATABASE_URL to a persistent PostgreSQL database before deploying the portal.")
 

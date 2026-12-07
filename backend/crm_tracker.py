@@ -35,7 +35,7 @@ class CRMTracker:
             import psycopg
 
             # Keep one set of SQL statements for SQLite and PostgreSQL.
-            with psycopg.connect(self.database_url, autocommit=not write, connect_timeout=5) as conn:
+            with psycopg.connect(self.database_url, autocommit=not write, connect_timeout=8, prepare_threshold=None) as conn:
                 with conn.cursor() as cursor:
                     yield PostgresCursor(cursor)
         else:
