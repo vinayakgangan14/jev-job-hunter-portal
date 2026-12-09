@@ -9,6 +9,10 @@ import json
 import logging
 import shutil
 import tempfile
+from functools import lru_cache
+from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
+
+import psycopg
 from typing import Optional, Dict, Any, List
 
 backend_dir = os.path.dirname(os.path.abspath(__file__))
@@ -19,7 +23,7 @@ if backend_dir not in sys.path:
 from fastapi import FastAPI, HTTPException, Body, APIRouter, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
 from jev_engine import JevDecisionEngine
 from scraper_hub import ScraperHub
@@ -43,35 +47,61 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-is_vercel = os.environ.get("VERCEL") == "1"
+hosted = bool(os.environ.get("VERCEL_ENV"))
+is_vercel = hosted or os.environ.get("VERCEL") == "1"
+
+
+class DatabaseConfigurationError(Exception):
+    pass
+
 
 def _pick_database_url():
-    for name in ("POSTGRES_URL", "DATABASE_URL", "SUPABASE_DB_URL", "POSTGRES_PRISMA_URL"):
-        val = (os.environ.get(name) or "").strip().strip('"').strip("'")
-        if val.startswith(("postgres://", "postgresql://")):
-            # Direct db.<ref>.supabase.co hosts are IPv6-only and unreachable from Vercel.
-            if ".supabase.co" in val and "pooler.supabase.com" not in val:
-                print(f"[db] {name} uses the IPv6-only direct host; use the Supabase pooler URL instead.")
-                continue
-            print(f"[db] using {name}")
-            from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
-            parts = urlsplit(val)
-            q = [(k, v) for k, v in parse_qsl(parts.query) if k in ("sslmode", "connect_timeout", "options", "application_name")]
-            if not any(k == "sslmode" for k, _ in q):
-                q.append(("sslmode", "require"))
-            return urlunsplit(parts._replace(query=urlencode(q)))
-        elif val:
-            print(f"[db] ignoring {name}: not a postgres:// connection string")
+    for name in ("DATABASE_URL", "POSTGRES_URL", "SUPABASE_DB_URL", "POSTGRES_PRISMA_URL"):
+        value = os.environ.get(name, "").strip()
+        if not value:
+            continue
+        try:
+            parts = urlsplit(value)
+            if parts.scheme not in ("postgres", "postgresql") or not parts.hostname:
+                raise ValueError
+            parts.port  # Validate the port before passing the URL to psycopg.
+        except ValueError:
+            raise DatabaseConfigurationError(f"{name} must contain a PostgreSQL connection URL.") from None
+        if hosted and parts.hostname.startswith("db.") and parts.hostname.endswith(".supabase.co"):
+            raise DatabaseConfigurationError(f"{name} uses the Supabase direct host. Use the Session pooler URL on Vercel.")
+        query = [(key, value) for key, value in parse_qsl(parts.query)
+                 if key in ("sslmode", "connect_timeout", "options", "application_name")]
+        if not any(key == "sslmode" for key, _ in query):
+            query.append(("sslmode", "require"))
+        return urlunsplit(parts._replace(query=urlencode(query)))
+    if hosted:
+        raise DatabaseConfigurationError("DATABASE_URL is missing from this Vercel deployment.")
     return None
 
-database_url = _pick_database_url()
-if os.environ.get("VERCEL_ENV") and not database_url:
-    raise RuntimeError("Set DATABASE_URL to a persistent PostgreSQL database before deploying the portal.")
+
+@app.exception_handler(DatabaseConfigurationError)
+async def database_configuration_error(request: Request, exc: DatabaseConfigurationError):
+    return JSONResponse(status_code=503, content={"detail": str(exc)})
+
+
+@app.exception_handler(psycopg.Error)
+async def database_error(request: Request, exc: psycopg.Error):
+    logger.warning("PostgreSQL failure: %s (SQLSTATE %s)", type(exc).__name__, exc.sqlstate)
+    if exc.sqlstate == "42501":
+        detail = "PostgreSQL denied permission to access or initialize the portal tables."
+    elif exc.sqlstate in ("28P01", "28000") or "password authentication failed" in str(exc).lower():
+        detail = "PostgreSQL rejected the database login. Check the pooler username and database password."
+    elif isinstance(exc, psycopg.OperationalError):
+        detail = "The portal could not connect to PostgreSQL. Check that the Supabase project is active and the pooler host and port match."
+    else:
+        detail = "PostgreSQL could not complete the request. Check the Vercel function log for the SQLSTATE."
+    return JSONResponse(status_code=503, content={"detail": detail})
+
 
 seed_db = os.path.join(project_dir, "data", "jobs.db")
 data_dir = os.environ.get("JEV_DATA_DIR")
 if not data_dir:
-    if database_url and is_vercel:
+    if hosted:
         data_dir = "/tmp/jev-portal"
     elif is_vercel:
         data_dir = os.path.join(project_dir, ".jev-data")
@@ -80,18 +110,9 @@ if not data_dir:
 
 docs_dir = os.path.join(data_dir, "generated_docs")
 cfg_path = os.path.join(data_dir, "email_config.json")
-db_path = seed_db if database_url else os.path.join(data_dir, "jobs.db")
+db_path = os.path.join(data_dir, "jobs.db")
 
 os.makedirs(data_dir, exist_ok=True)
-if not database_url and not os.path.exists(db_path) and os.path.exists(seed_db):
-    with tempfile.NamedTemporaryFile(dir=data_dir) as target, open(seed_db, "rb") as source:
-        shutil.copyfileobj(source, target)
-        target.flush()
-        try:
-            os.link(target.name, db_path)
-        except FileExistsError:
-            pass
-
 frontend_dir = os.path.join(project_dir, "frontend")
 public_dir = os.path.join(project_dir, "public")
 profile_path = os.path.join(backend_dir, "candidate_profile.json")
@@ -102,14 +123,27 @@ os.makedirs(docs_dir, exist_ok=True)
 jev_engine = JevDecisionEngine()
 scraper_hub = ScraperHub()
 doc_generator = DocumentGenerator(output_dir=docs_dir)
-crm = CRMTracker(db_path=db_path, database_url=database_url)
 mailer = GmailDispatcher(config_path=cfg_path, log_to_file=False)
+
+@lru_cache(maxsize=1)
+def get_crm():
+    database_url = _pick_database_url()
+    if not database_url and not os.path.exists(db_path) and os.path.exists(seed_db):
+        with tempfile.NamedTemporaryFile(dir=data_dir) as target, open(seed_db, "rb") as source:
+            shutil.copyfileobj(source, target)
+            target.flush()
+            try:
+                os.link(target.name, db_path)
+            except FileExistsError:
+                pass
+    return CRMTracker(db_path=seed_db if database_url else db_path, database_url=database_url)
+
 
 def sync_fresh_catalog():
     jobs = scraper_hub.get_all_jobs(include_live=True)
     for job in jobs:
         jev_eval = jev_engine.evaluate_job(job)
-        crm.upsert_job(job, jev_eval.to_dict())
+        get_crm().upsert_job(job, jev_eval.to_dict())
 
 if not is_vercel:
     sync_fresh_catalog()
@@ -178,21 +212,24 @@ def get_profile():
 
 @api_router.get("/jobs")
 def get_jobs(status: Optional[str] = "ALL", market: Optional[str] = "ALL"):
-    return crm.get_all_jobs(status_filter=status, market_filter=market)
+    return get_crm().get_all_jobs(status_filter=status, market_filter=market)
 
 @api_router.get("/jobs/{job_id}")
 def get_job_detail(job_id: str):
-    job = crm.get_job_by_id(job_id)
+    job = get_crm().get_job_by_id(job_id)
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
     return job
 
 @api_router.post("/scrape/run")
 def run_scrape_and_jev():
+    crm = get_crm()
     try:
         jobs = scraper_hub.get_all_jobs(include_live=True)
         evaluated = [(job, jev_engine.evaluate_job(job).to_dict()) for job in jobs]
         crm.upsert_jobs(evaluated)
+    except psycopg.Error:
+        raise
     except Exception:
         logger.exception("Job sync failed")
         raise HTTPException(status_code=503, detail="The portal could not save the job sync. Try again shortly.") from None
@@ -213,7 +250,7 @@ def run_scrape_and_jev():
 def add_custom_job(job_data: Dict[str, Any] = Body(...)):
     processed_job = scraper_hub.add_custom_job(job_data)
     jev_eval = jev_engine.evaluate_job(processed_job)
-    crm.upsert_job(processed_job, jev_eval.to_dict())
+    get_crm().upsert_job(processed_job, jev_eval.to_dict())
     return {
         "job": processed_job,
         "jev_evaluation": jev_eval.to_dict()
@@ -221,7 +258,7 @@ def add_custom_job(job_data: Dict[str, Any] = Body(...)):
 
 @api_router.post("/jobs/{job_id}/generate-docs")
 def generate_tailored_documents(job_id: str):
-    job = crm.get_job_by_id(job_id)
+    job = get_crm().get_job_by_id(job_id)
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
 
@@ -236,7 +273,7 @@ def generate_tailored_documents(job_id: str):
 
     current_status = job.get("status", "DISCOVERED")
     if current_status in ["DISCOVERED", "JEV_QUALIFIED"]:
-        crm.update_status(job_id, "TAILORED", notes="Tailored CV & Cover Letter generated.")
+        get_crm().update_status(job_id, "TAILORED", notes="Tailored CV & Cover Letter generated.")
 
     return {
         "job_id": job_id,
@@ -254,7 +291,7 @@ def generate_tailored_documents(job_id: str):
 
 @api_router.post("/jobs/{job_id}/send-email")
 def send_single_application_email(job_id: str):
-    job = crm.get_job_by_id(job_id)
+    job = get_crm().get_job_by_id(job_id)
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
 
@@ -270,21 +307,21 @@ def send_single_application_email(job_id: str):
         resume_pdf_path=paths["resume_pdf"]
     )
     if result.get("success"):
-        crm.update_status(job_id, "APPLIED", notes=f"Dispatched via Gmail to {job.get('contact_email')}", sent_entry=result["log"])
+        get_crm().update_status(job_id, "APPLIED", notes=f"Dispatched via Gmail to {job.get('contact_email')}", sent_entry=result["log"])
         return {
             "success": True,
             "message": f"Application email dispatched to {job.get('contact_email')}!",
-            "job": crm.get_job_by_id(job_id),
+            "job": get_crm().get_job_by_id(job_id),
         }
     else:
         if result.get("log"):
-            crm.log_application_failure(result["log"])
+            get_crm().log_application_failure(result["log"])
         raise HTTPException(status_code=400, detail=result.get("error", "Failed to send email"))
 
 @api_router.post("/autopilot/run")
 def run_autonomous_autopilot():
     sync_fresh_catalog()
-    jobs = crm.get_all_jobs()
+    jobs = get_crm().get_all_jobs()
     cfg = mailer.get_config()
     is_gmail_ready = cfg.get("is_configured", False)
 
@@ -314,16 +351,16 @@ def run_autonomous_autopilot():
                     resume_pdf_path=paths["resume_pdf"]
                 )
                 if send_res.get("success"):
-                    crm.update_status(job["id"], "APPLIED", notes=f"Autonomous Gmail dispatch to {job.get('contact_email')}", sent_entry=send_res["log"])
+                    get_crm().update_status(job["id"], "APPLIED", notes=f"Autonomous Gmail dispatch to {job.get('contact_email')}", sent_entry=send_res["log"])
                     dispatched_count += 1
                     logs.append(f"Auto-Sent: {job['title']} at {job['company']} ({job.get('contact_email')})")
                 else:
                     if send_res.get("log"):
-                        crm.log_application_failure(send_res["log"])
-                    crm.update_status(job["id"], "TAILORED", notes=f"Email dispatch error: {send_res.get('error')}")
+                        get_crm().log_application_failure(send_res["log"])
+                    get_crm().update_status(job["id"], "TAILORED", notes=f"Email dispatch error: {send_res.get('error')}")
                     logs.append(f"Prepared (Send Error): {job['title']} - {send_res.get('error')}")
             else:
-                crm.update_status(job["id"], "TAILORED", notes="Tailored documents ready. Awaiting Gmail App Password.")
+                get_crm().update_status(job["id"], "TAILORED", notes="Tailored documents ready. Awaiting Gmail App Password.")
                 logs.append(f"Tailored & Queued: {job['title']} at {job['company']} (Fit {fit_score}%)")
 
     return {
@@ -354,7 +391,7 @@ def test_email_connection():
 
 @api_router.get("/autopilot/outbox")
 def get_outbox():
-    logs = crm.get_outbox_logs()
+    logs = get_crm().get_outbox_logs()
     if not is_vercel and data_dir == os.path.join(project_dir, "data"):
         logs.extend(mailer.get_outbox_logs())
     return logs[:100]
@@ -365,17 +402,17 @@ def update_job_status(job_id: str, payload: Dict[str, Any] = Body(...)):
     notes = payload.get("notes")
     if not new_status:
         raise HTTPException(status_code=400, detail="Missing status")
-    if not crm.update_status(job_id, new_status, notes):
+    if not get_crm().update_status(job_id, new_status, notes):
         raise HTTPException(status_code=404, detail="Job not found")
-    return {"message": f"Job {job_id} updated to {new_status}", "job": crm.get_job_by_id(job_id)}
+    return {"message": f"Job {job_id} updated to {new_status}", "job": get_crm().get_job_by_id(job_id)}
 
 @api_router.get("/jobs/{job_id}/follow-up")
 def get_followup_email(job_id: str, stage: int = 1):
-    return crm.generate_followup_email(job_id, follow_up_stage=stage)
+    return get_crm().generate_followup_email(job_id, follow_up_stage=stage)
 
 @api_router.get("/stats")
 def get_pipeline_statistics():
-    return crm.get_pipeline_summary()
+    return get_crm().get_pipeline_summary()
 
 @api_router.get("/docs_output/{filename}")
 def serve_generated_doc(filename: str):

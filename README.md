@@ -13,11 +13,18 @@ For local development without an automatic live harvest at startup, run
 `VERCEL=1 python -m uvicorn backend.app:app --port 3000`. This uses
 `.jev-data/` for local SQLite storage unless you set `JEV_DATA_DIR`.
 
+To configure local environment variables, copy `.env.example` to `.env` and
+run `python -m uvicorn backend.app:app --port 3000 --env-file .env`.
+An empty `DATABASE_URL` keeps local SQLite enabled. Keep the real `.env` file private.
+
 ## Vercel deployment
 
 Set `DATABASE_URL` (or `POSTGRES_URL`) in the Vercel project's environment
 variables to a persistent PostgreSQL connection string from your database
-provider. Use a database dedicated to this portal or an isolated schema, with
+provider. For Supabase on Vercel, copy the Session pooler connection string
+from the Supabase Connect dialog, then redeploy after saving. `DATABASE_URL`
+takes precedence over all fallback variables. Check `/api/stats` on the
+deployed domain to verify the database connection. Use a database dedicated to this portal or an isolated schema, with
 permission to create and update tables. Use the same database across
 production redeployments and a separate database for preview deployments.
 
