@@ -3,3 +3,7 @@
 data/email_config.json
 
 .jev-data/
+
+.env
+.env.*
+!.env.example
