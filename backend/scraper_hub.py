@@ -387,6 +387,14 @@ class ScraperHub:
         AS_SAL = "Competitive + Expat Visa Sponsor (est.)"
         GCC_SAL = "Tax-free Expat Package (est.)"
         searches = [
+            ("WESTERN", "Manufacturing Operations Manager", "Ireland", None),
+            ("WESTERN", "Manufacturing Operations Manager", "Denmark", None),
+            ("WESTERN", "Manufacturing Operations Manager", "Norway", None),
+            ("WESTERN", "Manufacturing Operations Manager", "Croatia", None),
+            ("WESTERN", "Manufacturing Operations Manager", "New York, United States", None),
+            ("WESTERN", "Plant Manager manufacturing", "Europe", None),
+            ("ASIA", "Manufacturing Operations Manager", "Asia", None),
+            ("AFRICA_GENERAL", "Manufacturing Operations Manager", "Africa", None),
             ("EAST_AFRICA", "Manufacturing Operations Manager", "Kenya", "Not listed"),
             ("EAST_AFRICA", "Plant Manager adhesives", "Kenya", "Not listed"),
             ("EAST_AFRICA", "Manufacturing Manager construction chemicals", "Kenya", "Not listed"),
@@ -451,7 +459,7 @@ class ScraperHub:
         live_jobs, seen = [], set()
         for rows in results:
             for market, sal, title, company, location, job_url, posted in rows:
-                key = f"{title.lower()}::{company.lower()}"
+                key = f"{title.lower()}::{company.lower()}::{location.lower()}"
                 if key in seen:
                     continue
                 seen.add(key)
@@ -471,15 +479,14 @@ class ScraperHub:
                                     "(ISO/IATF), and production targets."),
                     "metadata": {"visa_sponsorship": market in ["WESTERN", "ASIA", "EAST_AFRICA"]},
                 }
-                if market == "EAST_AFRICA" and any(
-                    country in location.lower() for country in ("kenya", "tanzania")
-                ):
+                if sal is None or (market == "EAST_AFRICA" and sal == "Not listed"):
                     # The search card confirms the title and location only.
                     job.update(
                         salary="Not listed",
                         sponsorship_stated="Not stated",
                         description=f"{title} at {company} in {location}. See the original posting for requirements.",
-                        metadata={},
+                        metadata={"listing_details_unverified": True},
+                        contact_email="",
                     )
                 job.update(self.calculate_recency(posted))
                 live_jobs.append(job)

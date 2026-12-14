@@ -62,16 +62,17 @@ class JevDecisionEngine:
         ]
 
         self.east_africa_countries = ["kenya", "tanzania", "uganda", "rwanda", "ethiopia"]
-        self.western_countries = ["ireland", "united kingdom", "uk", "germany", "netherlands", "france", "usa", "united states", "canada", "europe", "switzerland", "sweden", "austria"]
-        self.asian_targets = ["singapore", "vietnam", "malaysia", "thailand"]
+        self.western_countries = ["ireland", "united kingdom", "uk", "germany", "netherlands", "france", "usa", "united states", "canada", "europe", "switzerland", "sweden", "austria", "denmark", "norway", "croatia", "new york",
+                                  "copenhagen", "oslo", "zagreb", "dublin"]
+        self.asian_targets = ["singapore", "vietnam", "malaysia", "thailand", "asia", "united arab emirates", "saudi arabia"]
 
     def evaluate_target_region(self, location_str: str) -> tuple[NoulResult, str]:
         loc = (location_str or "").lower()
         if "india" in loc or any(city in loc for city in ["mumbai", "pune", "delhi", "gurugram", "noida", "bengaluru", "bangalore", "hyderabad", "chennai", "gujarat", "ahmedabad", "vadodara", "vapi", "dahej", "hazira"]):
             return NoulResult(value=True, confidence=0.99, rationale="Recognized as India market."), "INDIA"
             
-        if any(w in loc for w in self.western_countries):
-            matched = next(w for w in self.western_countries if w in loc)
+        if any(re.search(rf"\b{re.escape(w)}\b", loc) for w in self.western_countries):
+            matched = next(w for w in self.western_countries if re.search(rf"\b{re.escape(w)}\b", loc))
             return NoulResult(value=True, confidence=0.96, rationale=f"Recognized as Western/European market ({matched.title()})."), "WESTERN"
             
         if any(city in loc for city in ("nairobi", "mombasa", "dar es salaam", "arusha")):
@@ -84,8 +85,8 @@ class JevDecisionEngine:
         if "africa" in loc or any(af in loc for af in ["nigeria", "ghana", "sub-saharan"]):
             return NoulResult(value=True, confidence=0.88, rationale="Recognized as Africa continent market."), "AFRICA_GENERAL"
             
-        if any(asia in loc for asia in self.asian_targets):
-            matched = next(asia for asia in self.asian_targets if asia in loc)
+        if any(re.search(rf"\b{re.escape(asia)}\b", loc) for asia in self.asian_targets):
+            matched = next(asia for asia in self.asian_targets if re.search(rf"\b{re.escape(asia)}\b", loc))
             return NoulResult(value=True, confidence=0.95, rationale=f"Matches Asian target market ({matched.title()})."), "ASIA"
             
         return NoulResult(value=False, confidence=0.85, rationale=f"Location '{location_str}' does not match target search markets."), "UNKNOWN"
@@ -195,13 +196,11 @@ class JevDecisionEngine:
             score += 5.0
             highlights.append("Chemical Engineering and UT Austin Data Science & Business Analytics")
 
-        if market == "EAST_AFRICA":
+        if any(place in location.lower() for place in (
+            "ireland", "dublin", "denmark", "copenhagen", "norway", "oslo", "croatia", "zagreb", "new york"
+        )):
             score += 5.0
-            highlights.append("Priority geographic match: East Africa region")
-
-        if market == "EAST_AFRICA" and any(country in location.lower() for country in ("kenya", "tanzania", "nairobi", "mombasa", "dar es salaam", "arusha")):
-            score += 5.0
-            highlights.append("Preferred relocation destination: Kenya or Tanzania")
+            highlights.append("Matches a named relocation destination")
 
         if any(term in text for term in ("capex", "greenfield", "brownfield", "erp", "inventory", "utilities", "maintenance")):
             score += 5.0
@@ -221,6 +220,15 @@ class JevDecisionEngine:
 
         # Step 1: Target Region Noul
         region_noul, market = self.evaluate_target_region(location)
+        unverified_listing = (
+            job.get("source") == "LinkedIn Live Harvester"
+            and raw_meta.get("listing_details_unverified", False)
+        )
+        if unverified_listing and not region_noul.value and job.get("market") in {
+            "WESTERN", "ASIA", "AFRICA_GENERAL", "EAST_AFRICA"
+        }:
+            market = job["market"]
+            region_noul = NoulResult(value=True, confidence=0.75, rationale="Found within a target region search.")
         
         # Step 2: Freshness Noul (Must be <= 9 days)
         freshness_noul = self.evaluate_freshness(days_ago)
@@ -247,7 +255,10 @@ class JevDecisionEngine:
         else:
             salary_noul = NoulResult(value=True, confidence=0.90, rationale="Salary check non-gating for non-Indian markets.")
 
-        if market in ["WESTERN", "ASIA"]:
+        requires_permit_review = unverified_listing and market != "INDIA"
+        if requires_permit_review:
+            sponsorship_noul = NoulResult(value=False, confidence=0.95, rationale="Check work permit support in the original listing.")
+        elif market in ["WESTERN", "ASIA"]:
             sponsorship_noul = self.evaluate_sponsorship(market, description, raw_meta)
             if not sponsorship_noul.value:
                 rejection_reasons.append(f"Visa sponsorship requirement failed: {sponsorship_noul.rationale}")
@@ -265,7 +276,9 @@ class JevDecisionEngine:
             else:
                 decision = "REJECT_CRITERIA_UNMET"
         else:
-            if fit_score >= 70.0 and freshness_noul.value:
+            if requires_permit_review:
+                decision = "MANUAL_REVIEW"
+            elif fit_score >= 70.0 and freshness_noul.value:
                 decision = "APPLY_HIGH_PRIORITY_AUTOPILOT"
             elif fit_score >= 60.0:
                 decision = "APPLY_STANDARD"

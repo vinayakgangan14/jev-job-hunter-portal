@@ -122,15 +122,16 @@ class CRMTracker:
         title_norm = job.get("title", "").strip().lower()
         company_norm = job.get("company", "").strip().lower()
         url_norm = job.get("url", "").strip()
+        location_norm = job.get("location", "").strip().lower()
 
-        # Check if job exists by ID, by (title + company), or by URL
+        # Check if job exists by ID, by (title + company + location), or by URL
         cursor.execute("""
             SELECT id, status, jev_evaluation FROM job_applications
             WHERE id = ?
-               OR (LOWER(TRIM(title)) = ? AND LOWER(TRIM(company)) = ?)
+               OR (LOWER(TRIM(title)) = ? AND LOWER(TRIM(company)) = ? AND LOWER(TRIM(location)) = ?)
                OR (url = ? AND url <> '')
             ORDER BY CASE WHEN id = ? THEN 0 ELSE 1 END, id
-        """, (job["id"], title_norm, company_norm, url_norm, job["id"]))
+        """, (job["id"], title_norm, company_norm, location_norm, url_norm, job["id"]))
         row = cursor.fetchone()
 
         if row:
