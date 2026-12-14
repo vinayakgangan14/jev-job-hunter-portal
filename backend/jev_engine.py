@@ -56,7 +56,9 @@ class JevDecisionEngine:
         self.domain_keywords = [
             "chemical", "polymer", "resin", "adhesive", "sealant", "coatings",
             "construction chemical", "specialty chemical", "petrochemical",
-            "manufacturing", "plant operations", "production manager", "plant head"
+            "manufacturing", "plant operations", "production manager", "plant head", "plant manager",
+            "industrial adhesive", "emulsion", "polyurethane", "polyester", "tile adhesive",
+            "grout", "waterproofing", "concrete admixture"
         ]
 
         self.east_africa_countries = ["kenya", "tanzania", "uganda", "rwanda", "ethiopia"]
@@ -72,6 +74,9 @@ class JevDecisionEngine:
             matched = next(w for w in self.western_countries if w in loc)
             return NoulResult(value=True, confidence=0.96, rationale=f"Recognized as Western/European market ({matched.title()})."), "WESTERN"
             
+        if any(city in loc for city in ("nairobi", "mombasa", "dar es salaam", "arusha")):
+            return NoulResult(value=True, confidence=0.98, rationale="Recognized as Kenya or Tanzania."), "EAST_AFRICA"
+
         if any(ea in loc for ea in self.east_africa_countries):
             matched = next(ea for ea in self.east_africa_countries if ea in loc)
             return NoulResult(value=True, confidence=0.98, rationale=f"Matches preferred East Africa region ({matched.title()})."), "EAST_AFRICA"
@@ -157,7 +162,7 @@ class JevDecisionEngine:
 
         return NoulResult(value=True, confidence=0.85, rationale="Sponsorship criteria satisfied.")
 
-    def evaluate_domain_and_fit(self, title: str, description: str, market: str) -> tuple[NoulResult, float, List[str]]:
+    def evaluate_domain_and_fit(self, title: str, description: str, market: str, location: str = "") -> tuple[NoulResult, float, List[str]]:
         text = f"{title} {description}".lower()
         matches = [kw for kw in self.domain_keywords if kw in text]
         domain_match = NoulResult(
@@ -169,7 +174,8 @@ class JevDecisionEngine:
         score = 40.0
         highlights = []
 
-        if any(t in title.lower() for t in ["operations manager", "production manager", "plant head", "manufacturing"]):
+        if any(t in title.lower() for t in ["operations manager", "production manager", "plant head", "plant manager", "manufacturing",
+                                                "operations director", "head of operations", "production director"]):
             score += 20.0
             highlights.append("Direct operational leadership alignment (Plant / Production Manager)")
             
@@ -187,11 +193,19 @@ class JevDecisionEngine:
             
         if any(dt in text for dt in ["data", "analytics", "engineering", "bachelor", "degree"]):
             score += 5.0
-            highlights.append("B.E. Chemical Engineering + UT Austin Data Science credentials")
+            highlights.append("Chemical Engineering and UT Austin Data Science & Business Analytics")
 
         if market == "EAST_AFRICA":
             score += 5.0
             highlights.append("Priority geographic match: East Africa region")
+
+        if market == "EAST_AFRICA" and any(country in location.lower() for country in ("kenya", "tanzania", "nairobi", "mombasa", "dar es salaam", "arusha")):
+            score += 5.0
+            highlights.append("Preferred relocation destination: Kenya or Tanzania")
+
+        if any(term in text for term in ("capex", "greenfield", "brownfield", "erp", "inventory", "utilities", "maintenance")):
+            score += 5.0
+            highlights.append("Multi-unit operational oversight, ERP reporting and plant expansion experience")
 
         score = min(98.0, max(20.0, score))
         return domain_match, score, highlights
@@ -212,7 +226,7 @@ class JevDecisionEngine:
         freshness_noul = self.evaluate_freshness(days_ago)
 
         # Step 3: Domain Match & Fit Score
-        domain_noul, fit_score, highlights = self.evaluate_domain_and_fit(title, description, market)
+        domain_noul, fit_score, highlights = self.evaluate_domain_and_fit(title, description, market, location)
 
         # Step 4: Market Specific Gating
         rejection_reasons = []

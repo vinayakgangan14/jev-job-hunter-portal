@@ -387,6 +387,12 @@ class ScraperHub:
         AS_SAL = "Competitive + Expat Visa Sponsor (est.)"
         GCC_SAL = "Tax-free Expat Package (est.)"
         searches = [
+            ("EAST_AFRICA", "Manufacturing Operations Manager", "Kenya", "Not listed"),
+            ("EAST_AFRICA", "Plant Manager adhesives", "Kenya", "Not listed"),
+            ("EAST_AFRICA", "Manufacturing Manager construction chemicals", "Kenya", "Not listed"),
+            ("EAST_AFRICA", "Manufacturing Operations Manager", "Tanzania", "Not listed"),
+            ("EAST_AFRICA", "Plant Manager chemicals", "Tanzania", "Not listed"),
+            ("EAST_AFRICA", "Production Manager polymers", "Tanzania", "Not listed"),
             ("INDIA", "VP Operations chemical", "India", IN_SAL),
             ("INDIA", "Plant Head chemical", "India", IN_SAL),
             ("INDIA", "Manufacturing Head", "India", IN_SAL),
@@ -396,8 +402,6 @@ class ScraperHub:
             ("WESTERN", "Production Manager chemical", "United Kingdom", UK_SAL),
             ("WESTERN", "Plant Manager chemical", "Germany", EU_SAL),
             ("WESTERN", "Operations Director manufacturing", "Netherlands", EU_SAL),
-            ("EAST_AFRICA", "Operations Director", "Kenya", AF_SAL),
-            ("EAST_AFRICA", "Plant Manager", "Tanzania", AF_SAL),
             ("EAST_AFRICA", "Operations Manager manufacturing", "Uganda", AF_SAL),
             ("EAST_AFRICA", "Plant Manager", "Nigeria", AF_SAL),
             ("ASIA", "Manufacturing Operations Manager", "Singapore", AS_SAL),
@@ -467,6 +471,16 @@ class ScraperHub:
                                     "(ISO/IATF), and production targets."),
                     "metadata": {"visa_sponsorship": market in ["WESTERN", "ASIA", "EAST_AFRICA"]},
                 }
+                if market == "EAST_AFRICA" and any(
+                    country in location.lower() for country in ("kenya", "tanzania")
+                ):
+                    # The search card confirms the title and location only.
+                    job.update(
+                        salary="Not listed",
+                        sponsorship_stated="Not stated",
+                        description=f"{title} at {company} in {location}. See the original posting for requirements.",
+                        metadata={},
+                    )
                 job.update(self.calculate_recency(posted))
                 live_jobs.append(job)
         print(f"[harvest] live jobs fetched: {len(live_jobs)}")
