@@ -34,29 +34,15 @@ class DocumentGenerator:
         market = jev_eval.get("target_market", "WESTERN")
         today_str = datetime.datetime.now().strftime("%d %B %Y")
 
-        if market == "WESTERN":
+        if market == "INDIA":
             visa_clause = (
-                f"I am currently based in Nigeria and would require employer support for the relevant employment permit "
-                f"(such as the Irish Critical Skills Employment Permit or local skilled worker sponsorship). "
-                f"I would welcome a confidential discussion to understand {company}'s requirements and how my proven manufacturing leadership "
-                f"can be effectively deployed."
+                f"As an Indian national with international manufacturing experience, I am open to relocating "
+                f"to {location} and would welcome a discussion about {company}'s operational priorities."
             )
-        elif market == "INDIA":
+        else:
             visa_clause = (
-                f"As an Indian national managing high-throughput operations internationally, I am strategically exploring executive "
-                f"leadership roles in India with leading chemical and specialty manufacturers. Given {company}'s manufacturing footprint, "
-                f"I am prepared to immediately drive operational transformation and scale."
-            )
-        elif market == "EAST_AFRICA":
-            visa_clause = (
-                f"Having successfully driven operations leadership within Sub-Saharan manufacturing environments, I am particularly interested "
-                f"in manufacturing leadership opportunities in East Africa, with Kenya and Tanzania as my relocation priorities. "
-                f"My work in Nigeria includes coordinating statutory inspections and environmental and workplace compliance."
-            )
-        else: # ASIA
-            visa_clause = (
-                f"I am currently based in Nigeria and open to relocation to {location}. I am eager to discuss the expatriate or Employment Pass "
-                f"framework and demonstrate how my chemical manufacturing background aligns with {company}'s regional standards."
+                f"I am based in Nigeria and open to relocating to {location}. I would welcome a discussion "
+                "about the role and any applicable work authorisation or relocation arrangements."
             )
 
         markdown_content = f"""# {self.name}
@@ -179,7 +165,7 @@ Location: Nigeria | Open to Relocation
                 "CAPEX planning, greenfield and brownfield projects, product development, scale-up and commercialisation",
             ]),
             ("Purechem Manufacturing Nigeria Ltd. | May 2024 – Present", [
-                "Operations Manager | 2025 – Present. Production Manager | 2024.",
+                "Promoted to Operations Manager | 2025 – Present. Production Manager | 2024.",
                 "Coordinate production schedules, capacity, workforce, materials and technical resources across six units.",
                 "Review performance across PML and PCWL, including production, stores, maintenance, quality, procurement and operating expenditure.",
                 "Monitor manufacturing order release, work in progress, material requisitions, production transfers and order ageing.",
@@ -214,7 +200,7 @@ Location: Nigeria | Open to Relocation
             ]),
         ]
         headline = "Operations Manager | Manufacturing & Plant Leadership"
-        relocation = "Nigeria | Open to international relocation, with Kenya and Tanzania as priorities"
+        relocation = "Nigeria | Open to relocation across Asia, Africa and Europe, and to New York"
         contact = f"{self.email} | {self.phone_ng} | {self.phone_in} | linkedin.com/in/vinayak-gangan-009683215"
         markdown_sections = [
             f"## {heading}\n" + "\n".join(f"* {item}" for item in items)
