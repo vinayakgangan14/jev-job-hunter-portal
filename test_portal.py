@@ -53,7 +53,7 @@ def test_jev_portal():
     cv = gen.generate_tailored_resume(job_ie, eval_ie.to_dict())
     paths = gen.save_documents(job_ie["id"], cl, cv)
 
-    assert "2,000 MT per month" in cl["markdown"]
+    assert "six manufacturing units" in cl["markdown"]
     assert "County Donegal" in cl["markdown"]
     assert "Austin" in cv["markdown"]
     assert os.path.exists(paths["cover_letter_html"])

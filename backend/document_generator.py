@@ -5,6 +5,7 @@ Generates dynamically tailored Markdown, HTML, and genuine PDF documents
 """
 
 import os
+from html import escape
 import json
 import datetime
 from typing import Dict, Any
@@ -49,8 +50,8 @@ class DocumentGenerator:
         elif market == "EAST_AFRICA":
             visa_clause = (
                 f"Having successfully driven operations leadership within Sub-Saharan manufacturing environments, I am particularly interested "
-                f"in expanding operations in the East African economic corridor. I am fully experienced with expatriate operational management, "
-                f"regulatory liaison, and local workforce upskilling in Africa."
+                f"in manufacturing leadership opportunities in East Africa, with Kenya and Tanzania as my relocation priorities. "
+                f"My work in Nigeria includes coordinating statutory inspections and environmental and workplace compliance."
             )
         else: # ASIA
             visa_clause = (
@@ -72,16 +73,17 @@ class DocumentGenerator:
 
 Dear {recipient.split()[0] if recipient else 'Hiring Manager'},
 
-I am writing to express my strong interest in the **{job_title}** opportunity at **{company}** in **{location}**. I am currently an Operations Manager with **Purechem Manufacturing Nigeria Ltd.**, having successfully progressed from Technical Manager, and bring comprehensive manufacturing leadership experience across chemical, polymer, and industrial adhesives operations.
+I am writing to express my strong interest in the **{job_title}** opportunity at **{company}** in **{location}**. I am currently an Operations Manager with **Purechem Manufacturing Nigeria Ltd.**, having successfully progressed from Production Manager, and bring comprehensive manufacturing leadership experience across chemical, polymer, and industrial adhesives operations.
 
-In my current role, I oversee large-scale chemical manufacturing operations with a stated production capacity of approximately **2,000 MT per month**, leading an organizational structure of **4 direct managerial reports and approximately 70 employees** across the wider workforce. My mandate spans daily production execution, planning and resource coordination, raw material and inventory management, process troubleshooting, quality assurance, and cross-functional leadership.
+In my current role, I oversee operations across **six manufacturing units and approximately 450 employees**. I coordinate production, inventory, maintenance, utilities, quality and procurement, using ERP reports to review costs and follow up on operational exceptions.
 
 My professional trajectory has consistently delivered measurable operational improvements:
-* **Batch Cycle Time Optimization:** At Purechem, I spearheaded engineering adjustments that reduced batch cycle time from **36 hours down to 28 hours** (~22% throughput increase).
+* **Batch Cycle Time Optimization:** At Purechem, I spearheaded engineering adjustments that reduced batch cycle time from **36 hours down to 28 hours** (22% reduction).
+* **Plant Expansion:** At Purechem, I secured approval for approximately **USD 150,000 in CAPEX** and currently lead a greenfield polyester and polyurethane resins project.
 * **Yield & Material Efficiency:** During my earlier tenure at **Macro Polymers**, I engineered process refinements that improved batch yield by **200 kg on an 8 MT production batch**.
-* **Audits & Regulatory Clearances:** I supported successful **IATF 16949 and ISO audits** at the Pune manufacturing facility, obtained formal factory environmental clearance approvals, and cleared high-stakes customer quality audits for major automotive leaders including **Tata Motors, Mahindra & Mahindra, and Mercedes-Benz**.
+* **Audits & Regulatory Clearances:** I supported successful **IATF 16949 and ISO audits** and factory environmental clearance, as well as customer audits involving **Tata Motors, Mahindra & Mahindra, and Mercedes-Benz**.
 
-My foundation combines frontline plant and production leadership with robust technical expertise. I have managed end-to-end product development, formulation scale-up, and chemical manufacturing across adhesives, resins, polymers, and construction chemicals. In addition, I hold a **Bachelor of Engineering in Chemical Engineering** and completed postgraduate education in **Data Science and Business Analytics from The University of Texas at Austin**, enabling me to leverage modern statistical process control and predictive analytics to eliminate production bottlenecks.
+My foundation combines frontline plant and production leadership with robust technical expertise. I have managed end-to-end product development, formulation scale-up, and chemical manufacturing across adhesives, resins, polymers, and construction chemicals. In addition, I hold a **Bachelor of Engineering in Chemical Engineering** and completed postgraduate education in **Data Science and Business Analytics from The University of Texas at Austin**, complementing my experience with ERP-based performance reporting and exception analysis.
 
 {visa_clause}
 
@@ -131,15 +133,16 @@ Location: Nigeria | Open to Relocation
 
   <p>Dear {recipient.split()[0] if recipient else 'Hiring Manager'},</p>
 
-  <p>I am writing to express my interest in the <strong>{job_title}</strong> opportunity at <strong>{company}</strong> in <strong>{location}</strong>. I am currently an Operations Manager with <strong>Purechem Manufacturing Nigeria Ltd.</strong>, having progressed from Technical Manager, and bring comprehensive manufacturing leadership experience across chemical, polymer, and industrial adhesives operations.</p>
+  <p>I am writing to express my interest in the <strong>{job_title}</strong> opportunity at <strong>{company}</strong> in <strong>{location}</strong>. I am currently an Operations Manager with <strong>Purechem Manufacturing Nigeria Ltd.</strong>, having progressed from Production Manager, and bring comprehensive manufacturing leadership experience across chemical, polymer, and industrial adhesives operations.</p>
 
-  <p>In my current role, I oversee manufacturing operations with a stated production capacity of approximately <strong>2,000 MT per month</strong> and lead an organizational structure comprising <strong>4 direct reports and approximately 70 employees</strong> across the wider workforce. My responsibilities span production execution, planning and resource coordination, raw material and inventory requirements, process troubleshooting, quality, and cross-functional coordination.</p>
+  <p>In my current role, I oversee operations across <strong>six manufacturing units and approximately 450 employees</strong>. I coordinate production, inventory, maintenance, utilities, quality and procurement, using ERP reports to review costs and follow up on operational exceptions.</p>
 
   <p>My background includes verified, measurable operational improvements:</p>
   <ul>
-    <li><strong>Cycle Time Reduction:</strong> At Purechem, I reduced batch cycle time from <strong>36 hours to 28 hours</strong> (22% productivity uplift).</li>
+    <li><strong>Cycle Time Reduction:</strong> At Purechem, I reduced batch cycle time from <strong>36 hours to 28 hours</strong> (22% reduction).</li>
+    <li><strong>Plant Expansion:</strong> At Purechem, I secured approval for approximately <strong>USD 150,000 in CAPEX</strong> and currently lead a greenfield polyester and polyurethane resins project.</li>
     <li><strong>Yield Enhancement:</strong> During my earlier role at <strong>Macro Polymers</strong>, I improved batch yield by <strong>200 kg on an 8 MT batch</strong>.</li>
-    <li><strong>Audits & Standards:</strong> Supported successful <strong>IATF and ISO audits</strong> at the Pune facility, obtained factory environmental clearance approvals, and cleared customer audits involving <strong>Tata, Mahindra, and Mercedes-Benz</strong>.</li>
+    <li><strong>Audits & Standards:</strong> Supported successful <strong>IATF and ISO audits</strong> and factory environmental clearance, as well as customer audits involving <strong>Tata, Mahindra, and Mercedes-Benz</strong>.</li>
   </ul>
 
   <p>My background combines practical plant and production management with technical expertise in chemical manufacturing. I have worked across adhesives, polymers, specialty chemicals, and construction chemical products, supporting formulation scale-up and lean manufacturing. I also hold qualifications in <strong>Chemical Engineering</strong> and postgraduate education in <strong>Data Science and Business Analytics from The University of Texas at Austin</strong>.</p>
@@ -163,82 +166,71 @@ Location: Nigeria | Open to Relocation
         return {"markdown": markdown_content, "html": html_content}
 
     def generate_tailored_resume(self, job: Dict[str, Any], jev_eval: Dict[str, Any]) -> Dict[str, str]:
-        company = job.get("company", "Target Organization")
-        job_title = job.get("title", "Operations & Manufacturing Leader")
-        location = job.get("location", "Target Region")
-
         summary = (
-            f"Results-driven Chemical Manufacturing & Operations Leader with extensive experience driving high-volume plant production "
-            f"across polymers, Emulsion, adhesives, sealants, and specialty chemicals. Proven track record of cycle-time "
-            f"compression (36h to 28h), batch yield maximization (+200 kg/batch), and passing stringent IATF/ISO audits for global OEMs (Mercedes-Benz, Tata, Mahindra). "
-            f"Holds a B.E. in Chemical Engineering and MBA in Operations Management."
+            "Manufacturing and operations leader overseeing six manufacturing units and approximately "
+            "450 employees. Integrates production, stores, maintenance, utilities, quality, procurement, "
+            "cost control and statutory compliance through ERP reporting and departmental reviews."
         )
-
-        markdown_content = f"""# {self.name}
-**Email:** {self.email} | **Direct Call & WhatsApp:** {self.phone_ng} (NG) / {self.phone_in} (IN) | **Location:** {self.location} (Open to Relocation)  
-*Chemical Engineering | Operations Leadership | Lean Manufacturing | UT Austin Data Analytics*
-
----
-
-## EXECUTIVE PROFILE
-{summary}
-
----
-
-## CORE COMPETENCIES & KEYWORDS
-* **Plant & Operations Leadership:** Production Capacity | Plant Workforce Management | MIS Reports
-* **Process & Batch Optimization:** Batch Cycle Time Reduction (36h to 28h) | Yield Enhancement (+200kg/8MT) | Scrap Minimization
-* **Industry Focus:** Polymers, Resins, Adhesives & Sealants, Emulsion, Paint, Specialty & Construction Chemicals
-* **Quality & Compliance:** IATF 16949 | ISO 9001 / ISO 14001 | Environmental Factory Clearances | OEM Audits (Mercedes-Benz, Tata, Mahindra)
-* **Technical & Analytics:** Chemical Reaction Engineering | Process Scale-Up | Predictive Modeling & Statistical Process Control (UT Austin)
-
----
-
-## PROFESSIONAL EXPERIENCE
-
-### **Operations Manager** | Purechem Manufacturing Nigeria Ltd.
-*2025 - Present | Nigeria*
-* Lead full manufacturing operations across chemical, polymer, and adhesives lines with total monthly production throughput of **2,000 MT**.
-* Supervise **4 direct managerial reports** and lead **70+ employees** across production, quality assurance, maintenance, and logistics.
-* Engineered batch process and scheduling improvements that reduced cycle times from **36 hours down to 28 hours**, achieving a **~22% increase in line productivity**.
-* Directed raw material demand forecasting, supply chain coordination, and inventory control to maintain continuous production during supply chain disruptions.
-* Implemented structured EHS safety protocols and quality monitoring to ensure zero major lost-time incidents and 99.4% first-time-right batch conformity.
-
-### **Technical Manager** | Purechem Manufacturing Nigeria Ltd.
-*2024 - 2025 | Nigeria*
-* Spearheaded technical readiness, formulation optimization, and manufacturing scale-up for new polymer, adhesive, and construction chemical product launches.
-* Partnered with cross-functional R&D and plant teams to troubleshoot viscosity, curing rate, and batch consistency issues.
-* Standardized standard operating procedures (SOPs) and operator training modules for high-shear mixing and reaction vessels.
-
-### **Plant Operations & Process Lead** | Macro Polymers
-*2021 - 2023 | Pune, India*
-* Managed resin synthesis and polymer manufacturing operations for automotive, industrial coatings, and adhesive clients.
-* Improved batch yield by **200 kg on an 8 MT production batch** through stoichiometric optimization and temperature cycle tuning.
-* Successfully spearheaded plant preparations and cleared **IATF 16949 and ISO audits**, securing preferred supplier status.
-* Led audit preparations and successfully cleared customer quality audits conducted by **Mercedes-Benz, Tata Motors, and Mahindra & Mahindra**.
-* Liaised with state environmental boards to secure formal **Factory Environmental Clearance approvals** for manufacturing facility expansion.
-
----
-
-## EDUCATION & CREDENTIALS
-* **Postgraduate Program in Data Science and Business Analytics**  
-  *The University of Texas at Austin (McCombs School of Business / UT Austin)*  
-* **Bachelor of Engineering (B.E.) in Chemical Engineering**  
-
----
-
-## RELOCATION & WORK AUTHORIZATION
-* **Current Location:** Nigeria | **Citizenship:** Indian
-* **Relocation Scope:** Ireland (Critical Skills Employment Permit), UK (Skilled Worker), European Union, East Africa, Singapore/Vietnam, India.
-
----
-
-## CONTACT & DIRECT CONNECT
-* **Primary Phone & WhatsApp (Nigeria):** {self.phone_ng}
-* **Secondary Phone & WhatsApp (India):** {self.phone_in}
-* **Email:** {self.email}
-* **Availability:** Reachable directly for confidential recruitment calls and WhatsApp discussions.
-"""
+        sections = [
+            ("Core Competencies", [
+                "Plant operations, manufacturing and workforce planning, inventory and working capital",
+                "Operational cost control, maintenance and reliability, energy and utilities, quality assurance",
+                "ERP and MIS reporting, statutory and EHS compliance, cross-functional leadership",
+                "CAPEX planning, greenfield and brownfield projects, product development, scale-up and commercialisation",
+            ]),
+            ("Purechem Manufacturing Nigeria Ltd. | May 2024 – Present", [
+                "Operations Manager | 2025 – Present. Production Manager | 2024.",
+                "Coordinate production schedules, capacity, workforce, materials and technical resources across six units.",
+                "Review performance across PML and PCWL, including production, stores, maintenance, quality, procurement and operating expenditure.",
+                "Monitor manufacturing order release, work in progress, material requisitions, production transfers and order ageing.",
+                "Oversee ABC inventory classification, stock ageing, stock coverage, reconciliation, rejected materials and disposal.",
+                "Review maintenance costs, equipment downtime, changeovers, utility performance and departmental energy costs.",
+                "Track labour and overtime costs, quality rejections and customer returns, and purchasing and receiving exceptions.",
+                "Coordinate production, technical, R&D, quality, procurement and stores teams on troubleshooting, trials and scale-up.",
+                "Coordinate statutory inspections and environmental and workplace compliance, including liaison with OGEPA.",
+            ]),
+            ("Selected Achievements at Purechem", [
+                "Led brownfield capacity expansion through process optimisation and production debottlenecking.",
+                "Secured approval for approximately USD 150,000 in CAPEX for machinery, industrial blenders and sand processing plants.",
+                "Led three product development projects and commercialised laminating adhesives, achieving 100 MT in sales volume.",
+                "Currently leading a greenfield polyester and polyurethane resins manufacturing project in Nigeria.",
+                "Reduced batch cycle time from 36 to 28 hours, a 22% reduction.",
+            ]),
+            ("NPL | Plant Manager | March 2023 – May 2024", [
+                "Managed plant manufacturing execution and coordinated production, technical requirements, quality and resources.",
+            ]),
+            ("Macro Polymers | Production Manager | Until February 2023", [
+                "Managed polymer manufacturing and contributed to a 200 kg yield improvement on an 8 MT batch.",
+            ]),
+            ("Additional Achievements and Industry Exposure", [
+                "Supported IATF and ISO audits, factory environmental clearance, and Tata, Mahindra and Mercedes-Benz customer audits.",
+                "Specialty chemicals, industrial adhesives, PVA/PVC-based products, emulsions, polyester and polyurethane systems.",
+                "Construction chemicals, tile adhesives, grouts, waterproofing, concrete admixtures and operational reporting for cable manufacturing.",
+            ]),
+            ("Education", [
+                "Postgraduate Programme in Data Science & Business Analytics | The University of Texas at Austin, McCombs School of Business",
+                "Bachelor of Engineering in Chemical Engineering | Swami Vivekanand Institute, Udgir",
+                "Diploma in Chemical Engineering | B.L. Patil Polytechnic, MSBTE",
+            ]),
+        ]
+        headline = "Operations Manager | Manufacturing & Plant Leadership"
+        relocation = "Nigeria | Open to international relocation, with Kenya and Tanzania as priorities"
+        contact = f"{self.email} | {self.phone_ng} | {self.phone_in} | linkedin.com/in/vinayak-gangan-009683215"
+        markdown_sections = [
+            f"## {heading}\n" + "\n".join(f"* {item}" for item in items)
+            for heading, items in sections
+        ]
+        markdown_content = "\n\n".join([
+            f"# {self.name}\n**{headline}**\n\n{relocation}\n\n{contact}",
+            f"## Professional Profile\n{summary}",
+            *markdown_sections,
+        ])
+        html_sections = "".join(
+            f"<h2>{escape(heading)}</h2><ul>"
+            + "".join(f"<li>{escape(item)}</li>" for item in items)
+            + "</ul>"
+            for heading, items in sections
+        )
 
         # HTML optimized for both Web Preview and PDF conversion
         html_content = f"""<!DOCTYPE html>
@@ -256,73 +248,16 @@ Location: Nigeria | Open to Relocation
   p {{ font-size: 9pt; margin: 0 0 6px 0; text-align: justify; line-height: 1.35; }}
   ul {{ margin: 3px 0 8px 16px; padding: 0; }}
   li {{ font-size: 8.5pt; margin-bottom: 3px; line-height: 1.35; }}
-  .role-head {{ font-weight: bold; font-size: 9.5pt; color: #0f172a; margin-top: 6px; }}
-  .role-sub {{ font-style: italic; font-size: 8.5pt; color: #64748b; margin-bottom: 4px; }}
-  .page-break-avoid {{ page-break-inside: avoid; }}
 </style>
 </head>
 <body>
   <div class="head">
     <h1>{self.name}</h1>
-    <div class="subhead">{self.email} &bull; <strong>Call & WhatsApp:</strong> {self.phone_ng} (NG) / {self.phone_in} (IN) &bull; {self.location} (Open to Relocation)</div>
+    <div class="subhead"><strong>{escape(headline)}</strong><br>{escape(relocation)}<br>{escape(contact)}</div>
   </div>
-
-  <h2>Executive Profile</h2>
-  <p>{summary}</p>
-
-  <h2>Core Competencies</h2>
-  <ul>
-    <li><strong>Plant Operations & Leadership:</strong> 2,000 MT/Month Capacity | 70+ Workforce | 4 Direct Managers</li>
-    <li><strong>Process Optimization:</strong> Cycle Time Compression (36h to 28h) | Batch Yield Gain (+200kg/8MT) | Scrap Reduction</li>
-    <li><strong>Product Chemistry:</strong> Polymers, Resins, Adhesives & Sealants, Construction & Specialty Chemicals</li>
-    <li><strong>Quality & Audits:</strong> IATF 16949 | ISO 9001 / ISO 14001 | Customer Audits (Mercedes-Benz, Tata, Mahindra) | Environmental Clearances</li>
-    <li><strong>Analytics & Continuous Improvement:</strong> UT Austin Data Science & Business Analytics | Lean Six Sigma</li>
-  </ul>
-
-  <h2>Professional Experience</h2>
-
-  <div class="page-break-avoid">
-    <div class="role-head">Operations Manager - Purechem Manufacturing Nigeria Ltd. (2025 - Present)</div>
-    <div class="role-sub">Nigeria | Chemical, Polymer & Adhesive Operations</div>
-    <ul>
-      <li>Direct end-to-end plant operations with total production throughput of <strong>2,000 MT per month</strong>.</li>
-      <li>Lead 4 direct managerial reports and a plant workforce of <strong>70+ personnel</strong> across production, maintenance, and logistics.</li>
-      <li>Optimized process cycles, reducing batch cycle times from <strong>36 hours to 28 hours</strong> (22% productivity uplift).</li>
-      <li>Coordinate raw material procurement, inventory management, and cross-functional planning to sustain uninterrupted production.</li>
-    </ul>
-  </div>
-
-  <div class="page-break-avoid">
-    <div class="role-head">Technical Manager - Purechem Manufacturing Nigeria Ltd. (2024 - 2025)</div>
-    <div class="role-sub">Nigeria | Process Engineering & Formulation Scale-Up</div>
-    <ul>
-      <li>Led technical development, formulation scale-up, and chemical manufacturing technical readiness.</li>
-      <li>Instituted robust process controls and operating parameters for high-shear resin dispersion and reaction vessels.</li>
-    </ul>
-  </div>
-
-  <div class="page-break-avoid">
-    <div class="role-head">Plant Operations & Process Lead - Macro Polymers (2021 - 2023)</div>
-    <div class="role-sub">Pune, India | Polymer & Resin Manufacturing Facility</div>
-    <ul>
-      <li>Improved batch yield by <strong>200 kg on an 8 MT batch</strong> through stoichiometric control and cycle tuning.</li>
-      <li>Supported successful <strong>IATF 16949 and ISO audits</strong> at the Pune facility.</li>
-      <li>Cleared demanding customer audits for automotive leaders including <strong>Tata Motors, Mahindra & Mahindra, and Mercedes-Benz</strong>.</li>
-      <li>Secured official <strong>Factory Environmental Clearance approvals</strong> from statutory bodies.</li>
-    </ul>
-  </div>
-
-  <h2>Education & Credentials</h2>
-  <ul>
-    <li><strong>Postgraduate Program in Data Science and Business Analytics</strong> - The University of Texas at Austin</li>
-    <li><strong>Bachelor of Engineering in Chemical Engineering</strong></li>
-  </ul>
-
-  <h2>Direct Contact & WhatsApp Reach</h2>
-  <div class="page-break-avoid" style="margin-top: 4px; padding: 6px 10px; background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 4px; font-size: 8.5pt; color: #334155; line-height: 1.45;">
-    <strong>Direct Phone & WhatsApp:</strong> {self.phone_ng} (Nigeria) &bull; {self.phone_in} (India)<br>
-    <strong>Email:</strong> {self.email} &bull; <strong>Availability:</strong> Immediately reachable for direct calls and WhatsApp discussions.
-  </div>
+  <h2>Professional Profile</h2>
+  <p>{escape(summary)}</p>
+  {html_sections}
 </body>
 </html>
 """
