@@ -275,6 +275,16 @@ function applyFilters() {
     return true;
   });
 
+  // Sort qualified/relevant roles first, highest fit score at the top, FILTERED_OUT at the bottom.
+  filtered.sort((a, b) => {
+    const aOut = a.status === "FILTERED_OUT" ? 1 : 0;
+    const bOut = b.status === "FILTERED_OUT" ? 1 : 0;
+    if (aOut !== bOut) return aOut - bOut;
+    const aFit = a.jev_evaluation?.fit_score ?? 0;
+    const bFit = b.jev_evaluation?.fit_score ?? 0;
+    return bFit - aFit;
+  });
+
   renderJobsList(filtered);
 }
 

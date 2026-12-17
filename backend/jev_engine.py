@@ -53,13 +53,29 @@ class JevDecisionEngine:
         self.current_location = "Nigeria"
         self.citizenship = "Indian"
         
-        self.domain_keywords = [
-            "chemical", "polymer", "resin", "adhesive", "sealant", "coatings",
-            "construction chemical", "specialty chemical", "petrochemical",
-            "manufacturing", "plant operations", "production manager", "plant head", "plant manager",
-            "industrial adhesive", "emulsion", "polyurethane", "polyester", "tile adhesive",
-            "grout", "waterproofing", "concrete admixture"
+        # Strict chemical / adhesives / resins / polymers / construction-chemical domain keywords.
+        # Generic words like "manufacturing" or "operations manager" alone no longer pass the domain gate.
+        self.core_product_keywords = [
+            "adhesive", "glue", "pvc glue", "craft glue", "casein", "casine", "sealant",
+            "resin", "alkyd", "acrylic", "polyester", "polyurethane", "amino resin",
+            "solvent-based", "water-based", "polymer", "emulsion", "latex", "epoxy", "binder",
+            "construction chemical", "admixture", "concrete admixture", "grinding aid",
+            "tile adhesive", "grout", "waterproofing", "coating", "paint", "elastomer",
         ]
+        self.chemical_sector_keywords = [
+            "chemical", "specialty chemical", "speciality chemical", "petrochemical",
+            "process plant", "batch reactor", "formulation", "compounding", "reactor",
+        ]
+        self.known_chemical_employers = [
+            "basf", "henkel", "sika", "fosroc", "pidilite", "bostik", "h.b. fuller", "hb fuller",
+            "akzonobel", "ppg", "sherwin", "jotun", "asian paints", "berger", "kansai", "nerolac",
+            "mapei", "ardex", "saint-gobain", "dow", "arkema", "evonik", "clariant", "huntsman",
+            "wacker", "covestro", "sabic", "lyondell", "indorama", "quaker houghton",
+            "navin fluorine", "srf", "atul", "deepak nitrite", "aarti industries", "upl",
+            "tata chemicals", "gujarat fluorochemicals", "crown paints", "sadolin", "plascon",
+            "purechem", "kronospan", "unilin", "allnex", "synthomer", "celanese", "solvay",
+        ]
+        self.domain_keywords = self.core_product_keywords + self.chemical_sector_keywords
 
         self.east_africa_countries = ["kenya", "tanzania", "uganda", "rwanda", "ethiopia"]
         self.western_countries = ["ireland", "united kingdom", "uk", "germany", "netherlands", "france", "usa", "united states", "canada", "europe", "switzerland", "sweden", "austria", "denmark", "norway", "croatia", "new york",
@@ -163,50 +179,81 @@ class JevDecisionEngine:
 
         return NoulResult(value=True, confidence=0.85, rationale="Sponsorship criteria satisfied.")
 
-    def evaluate_domain_and_fit(self, title: str, description: str, market: str, location: str = "") -> tuple[NoulResult, float, List[str]]:
-        text = f"{title} {description}".lower()
-        matches = [kw for kw in self.domain_keywords if kw in text]
+    def evaluate_domain_and_fit(self, title: str, description: str, market: str, location: str = "", company: str = "") -> tuple[NoulResult, float, List[str]]:
+        text = f"{title} {company} {description}".lower()
+        title_l = title.lower()
+        company_l = (company or "").lower()
+
+        core_matches = [kw for kw in self.core_product_keywords if kw in text]
+        chem_matches = [kw for kw in self.chemical_sector_keywords if kw in text]
+        employer_matches = [emp for emp in self.known_chemical_employers if emp in company_l]
+        matches = core_matches + chem_matches + employer_matches
+
         domain_match = NoulResult(
             value=len(matches) >= 1,
-            confidence=min(0.99, 0.60 + 0.1 * len(matches)),
-            rationale=f"Matched domain keywords: {', '.join(matches[:4])}" if matches else "No chemical or manufacturing domain keywords detected."
+            confidence=min(0.99, 0.65 + 0.08 * len(matches)) if matches else 0.90,
+            rationale=(
+                f"Matched chemical/product expertise: {', '.join(matches[:5])}"
+                if matches
+                else "No chemical, adhesive, resin, polymer, coatings, or construction-chemical domain match detected."
+            )
         )
 
-        score = 40.0
+        score = 30.0
         highlights = []
 
-        if any(t in title.lower() for t in ["operations manager", "production manager", "plant head", "plant manager", "manufacturing",
-                                                "operations director", "head of operations", "production director"]):
-            score += 20.0
-            highlights.append("Direct operational leadership alignment (Plant / Production Manager)")
-            
-        if any(c in text for c in ["chemical", "polymer", "resin", "adhesive"]):
-            score += 15.0
-            highlights.append("Core product match: Chemical, Polymer & Adhesives manufacturing")
-            
-        if any(q in text for q in ["iatf", "iso", "audit", "clearance", "quality"]):
-            score += 10.0
-            highlights.append("Quality systems & regulatory audit experience (IATF 16949 / ISO)")
-            
-        if any(opt in text for opt in ["yield", "cycle time", "lean", "six sigma", "continuous improvement"]):
-            score += 10.0
-            highlights.append("Proven optimization track record (Cycle time -22%, Yield +200kg)")
-            
-        if any(dt in text for dt in ["data", "analytics", "engineering", "bachelor", "degree"]):
-            score += 5.0
-            highlights.append("Chemical Engineering and UT Austin Data Science & Business Analytics")
+        # 1. Production & Plant Leadership
+        if any(t in title_l for t in [
+            "plant head", "plant manager", "production head", "production manager",
+            "manufacturing head", "head of manufacturing", "operations manager",
+            "head of operations", "operations director", "production director",
+            "works manager", "site head", "site manager", "factory manager",
+            "unit head", "vp operations", "vp manufacturing", "general manager",
+        ]):
+            score += 22.0
+            highlights.append("Direct plant / production leadership alignment")
 
+        # 2. Core Chemical Industry Expertise (Adhesives, Resins, Polymers, Construction Chemicals, Coatings)
+        if core_matches:
+            score += 28.0
+            highlights.append(f"Core product match: {', '.join(core_matches[:4])}")
+        elif chem_matches or employer_matches:
+            score += 18.0
+            highlights.append(f"Chemical sector match: {', '.join((chem_matches + employer_matches)[:3])}")
+        else:
+            score -= 15.0
+
+        # 3. Quality & Compliance (IATF, ISO, 5S, RCA, SPC)
+        if any(q in text for q in ["iatf", "iso 9001", "iso 14001", "iso 45001", "iso", "audit", "5s", "rca", "root cause", "spc", "quality control"]):
+            score += 7.0
+            highlights.append("Quality & compliance match (IATF / ISO / 5S / RCA / SPC)")
+
+        # 4. Automation, Systems & Data/OEE (PLC/SCADA/DCS, SAP/ERP/Navision, OEE, Batch Cycle, Preventive Maint.)
+        if any(opt in text for opt in [
+            "oee", "cycle time", "batch", "yield", "downtime", "preventive maintenance",
+            "capacity planning", "lean", "six sigma", "continuous improvement",
+            "emerson", "plc", "scada", "dcs", "yokogawa", "sap", "erp", "navision", "python", "sql", "ims",
+        ]):
+            score += 7.0
+            highlights.append("Process optimization, OEE & automation/ERP match (PLC/SCADA/DCS, SAP/Navision)")
+
+        # 5. Project Management & Commissioning (Erection, P&ID, FAT, Capex)
+        if any(pm in text for pm in [
+            "commissioning", "erection", "p&id", "capex", "greenfield", "brownfield",
+            "factory acceptance", "hydro testing", "pneumatic", "installation",
+        ]):
+            score += 5.0
+            highlights.append("Project management & plant commissioning match (Capex, P&ID, FAT)")
+
+        # 6. Target Relocation Destination bonus
         if any(place in location.lower() for place in (
-            "ireland", "dublin", "denmark", "copenhagen", "norway", "oslo", "croatia", "zagreb", "new york"
+            "ireland", "dublin", "denmark", "copenhagen", "norway", "oslo", "croatia", "zagreb", "new york",
+            "kenya", "nairobi", "tanzania", "dar es salaam",
         )):
             score += 5.0
-            highlights.append("Matches a named relocation destination")
+            highlights.append("Matches a priority relocation destination")
 
-        if any(term in text for term in ("capex", "greenfield", "brownfield", "erp", "inventory", "utilities", "maintenance")):
-            score += 5.0
-            highlights.append("Multi-unit operational oversight, ERP reporting and plant expansion experience")
-
-        score = min(98.0, max(20.0, score))
+        score = min(98.0, max(15.0, score))
         return domain_match, score, highlights
 
     def evaluate_job(self, job: Dict[str, Any]) -> JevEvaluation:
@@ -234,7 +281,8 @@ class JevDecisionEngine:
         freshness_noul = self.evaluate_freshness(days_ago)
 
         # Step 3: Domain Match & Fit Score
-        domain_noul, fit_score, highlights = self.evaluate_domain_and_fit(title, description, market, location)
+        company = job.get("company", "")
+        domain_noul, fit_score, highlights = self.evaluate_domain_and_fit(title, description, market, location, company)
 
         # Step 4: Market Specific Gating
         rejection_reasons = []

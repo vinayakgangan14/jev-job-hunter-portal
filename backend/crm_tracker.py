@@ -137,11 +137,21 @@ class CRMTracker:
         if row:
             actual_id = row[0]
             prev_status = row[1]
-            # Preserve APPLIED / INTERVIEW statuses so candidate never re-applies or loses state
-            if prev_status in ["APPLIED", "INTERVIEW_SCHEDULED", "OFFER_RECEIVED"]:
+            # Preserve APPLIED / INTERVIEW / OFFER / TAILORED statuses so candidate never loses work
+            if prev_status in ["APPLIED", "INTERVIEW_SCHEDULED", "OFFER_RECEIVED", "TAILORED"]:
                 new_status = prev_status
+            elif status:
+                new_status = status
+            elif jev_eval:
+                dec = jev_eval.get("decision", "")
+                if dec.startswith("APPLY") or "AUTOPILOT" in dec:
+                    new_status = "JEV_QUALIFIED"
+                elif dec.startswith("REJECT"):
+                    new_status = "FILTERED_OUT"
+                else:
+                    new_status = "DISCOVERED"
             else:
-                new_status = status or prev_status
+                new_status = prev_status
             jev_json = json.dumps(jev_eval) if jev_eval else (row[2] or "{}")
         else:
             actual_id = job["id"]

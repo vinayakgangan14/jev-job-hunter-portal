@@ -372,8 +372,71 @@ class ScraperHub:
         return raw_jobs
 
 
-    def harvest_live_web_jobs(self, limit_per_category: int = 15) -> List[Dict[str, Any]]:
-        """Live LinkedIn harvester: newest-first, past-week postings, multi-page, real posted dates."""
+    # Title must represent senior plant/production/operations leadership...
+    ROLE_WORDS = [
+        "plant", "production", "manufacturing", "operations", "factory",
+        "works manager", "site head", "site director", "site manager",
+        "unit head", "commissioning", "coo", "chief operating",
+    ]
+    SENIOR_WORDS = [
+        "head", "manager", "director", "general manager", "gm",
+        "vp", "vice president", "lead", "chief", "superintendent", "coo",
+    ]
+    # ...and must not be an unrelated function or non-chemical sector.
+    EXCLUDE_WORDS = [
+        "sales", "marketing", "business development", "account ", "software", "developer",
+        "it ", "data scientist", "hr ", "human resource", "talent", "recruit", "finance",
+        "accountant", "legal", "nurse", "medical", "clinical", "pharmacist", "teacher",
+        "restaurant", "hotel", "hospitality", "retail", "store manager", "customer",
+        "call center", "intern", "trainee", "junior", "assistant", "associate",
+        "driver", "security", "bank", "insurance", "real estate", "content", "design",
+        "event", "media", "airline", "aviation", "aerospace", "defence", "defense",
+        "telecom", "logistics", "freight", "scaffolding", "formwork", "fmcg", "bakery",
+        "dairy", "textile", "garment", "apparel", "solar", "wind ", "battery",
+        "aluminium", "aluminum", "mining", "warehouse", "supply chain", "call centre",
+    ]
+
+    def is_relevant_listing(self, title: str, company: str = "") -> bool:
+        t = f" {title.lower()} "
+        c = f" {company.lower()} "
+        if any(x in t for x in self.EXCLUDE_WORDS):
+            return False
+        if any(x in c for x in ("airline", "aviation", "hotel", "hospital", "bank", "insurance", "logistics", "freight", "maersk")):
+            return False
+        return any(r in t for r in self.ROLE_WORDS) and any(s in t for s in self.SENIOR_WORDS)
+
+    def _attach_real_descriptions(self, jobs: List[Dict[str, Any]], headers: Dict[str, str], max_jobs: int = 20):
+        """Fetch real LinkedIn job descriptions for top kept listings so scoring uses real requirements."""
+        import re
+        import urllib.request
+        from concurrent.futures import ThreadPoolExecutor
+        from bs4 import BeautifulSoup
+
+        def one(job):
+            m = re.search(r"(\d{8,})/?$", job.get("url", ""))
+            if not m:
+                return
+            try:
+                req = urllib.request.Request(
+                    f"https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/{m.group(1)}",
+                    headers=headers,
+                )
+                with urllib.request.urlopen(req, timeout=4) as r:
+                    soup = BeautifulSoup(r.read().decode("utf-8", errors="ignore"), "html.parser")
+                box = soup.find("div", class_="show-more-less-html__markup") or soup.find("div", class_="description__text")
+                if box:
+                    text = box.get_text(" ", strip=True)
+                    if len(text) > 80:
+                        job["description"] = text[:6000]
+                        job.setdefault("metadata", {})["description_verified"] = True
+            except Exception:
+                pass
+
+        with ThreadPoolExecutor(max_workers=2) as ex:
+            list(ex.map(one, jobs[:max_jobs]))
+
+    def harvest_live_web_jobs(self, limit_per_category: int = 10) -> List[Dict[str, Any]]:
+        """Live LinkedIn harvester focused on chemical, adhesives, resins, polymers & construction-chemical plant leadership."""
         import urllib.request
         import urllib.parse
         import hashlib
@@ -387,35 +450,35 @@ class ScraperHub:
         AS_SAL = "Competitive + Expat Visa Sponsor (est.)"
         GCC_SAL = "Tax-free Expat Package (est.)"
         searches = [
-            ("WESTERN", "Manufacturing Operations Manager", "Ireland", None),
-            ("WESTERN", "Manufacturing Operations Manager", "Denmark", None),
-            ("WESTERN", "Manufacturing Operations Manager", "Norway", None),
-            ("WESTERN", "Manufacturing Operations Manager", "Croatia", None),
-            ("WESTERN", "Manufacturing Operations Manager", "New York, United States", None),
-            ("WESTERN", "Plant Manager manufacturing", "Europe", None),
-            ("ASIA", "Manufacturing Operations Manager", "Asia", None),
-            ("AFRICA_GENERAL", "Manufacturing Operations Manager", "Africa", None),
-            ("EAST_AFRICA", "Manufacturing Operations Manager", "Kenya", "Not listed"),
+            # India (target >= 70 LPA senior chemical / adhesives / resins / polymers plant leadership)
+            ("INDIA", "Plant Head adhesives", "India", IN_SAL),
+            ("INDIA", "Plant Head resins", "India", IN_SAL),
+            ("INDIA", "Production Head construction chemicals", "India", IN_SAL),
+            ("INDIA", "Manufacturing Head polymers", "India", IN_SAL),
+            ("INDIA", "Plant Head paints coatings", "India", IN_SAL),
+            ("INDIA", "VP Operations specialty chemicals", "India", IN_SAL),
+            # East Africa & Africa (adhesives, construction chemicals, polymers, paints, chemicals)
             ("EAST_AFRICA", "Plant Manager adhesives", "Kenya", "Not listed"),
             ("EAST_AFRICA", "Manufacturing Manager construction chemicals", "Kenya", "Not listed"),
-            ("EAST_AFRICA", "Manufacturing Operations Manager", "Tanzania", "Not listed"),
+            ("EAST_AFRICA", "Plant Manager chemicals", "Kenya", "Not listed"),
             ("EAST_AFRICA", "Plant Manager chemicals", "Tanzania", "Not listed"),
             ("EAST_AFRICA", "Production Manager polymers", "Tanzania", "Not listed"),
-            ("INDIA", "VP Operations chemical", "India", IN_SAL),
-            ("INDIA", "Plant Head chemical", "India", IN_SAL),
-            ("INDIA", "Manufacturing Head", "India", IN_SAL),
-            ("INDIA", "General Manager Operations polymer", "India", IN_SAL),
-            ("INDIA", "Chief Operating Officer manufacturing", "India", IN_SAL),
-            ("WESTERN", "Operations Manager chemical", "Ireland", EU_SAL),
-            ("WESTERN", "Production Manager chemical", "United Kingdom", UK_SAL),
-            ("WESTERN", "Plant Manager chemical", "Germany", EU_SAL),
-            ("WESTERN", "Operations Director manufacturing", "Netherlands", EU_SAL),
-            ("EAST_AFRICA", "Operations Manager manufacturing", "Uganda", AF_SAL),
-            ("EAST_AFRICA", "Plant Manager", "Nigeria", AF_SAL),
-            ("ASIA", "Manufacturing Operations Manager", "Singapore", AS_SAL),
-            ("ASIA", "Plant General Manager", "Vietnam", AS_SAL),
-            ("ASIA", "Plant Manager chemical", "United Arab Emirates", GCC_SAL),
-            ("ASIA", "Operations Manager chemical", "Saudi Arabia", GCC_SAL),
+            ("EAST_AFRICA", "Plant Manager paints", "Uganda", AF_SAL),
+            ("AFRICA_GENERAL", "Plant Manager chemical", "Nigeria", AF_SAL),
+            # Western / Relocation targets (chemical, adhesives, resins, coatings)
+            ("WESTERN", "Operations Manager chemical", "Ireland", None),
+            ("WESTERN", "Production Manager adhesives", "United Kingdom", UK_SAL),
+            ("WESTERN", "Plant Manager resins", "Germany", EU_SAL),
+            ("WESTERN", "Plant Manager coatings", "Netherlands", EU_SAL),
+            ("WESTERN", "Production Manager chemical", "Denmark", None),
+            ("WESTERN", "Operations Manager chemical", "Norway", None),
+            ("WESTERN", "Plant Manager chemical", "Croatia", None),
+            ("WESTERN", "Plant Manager chemical", "New York, United States", None),
+            # Asia & GCC (adhesives, construction chemicals, polymers, chemicals)
+            ("ASIA", "Production Manager adhesives", "Singapore", AS_SAL),
+            ("ASIA", "Plant Manager chemical", "Vietnam", AS_SAL),
+            ("ASIA", "Plant Manager construction chemicals", "United Arab Emirates", GCC_SAL),
+            ("ASIA", "Plant Manager polymer", "Saudi Arabia", GCC_SAL),
         ]
         headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"}
         today_str = datetime.date.today().strftime("%Y-%m-%d")
@@ -453,14 +516,14 @@ class ScraperHub:
                         return out
             return out
 
-        with ThreadPoolExecutor(max_workers=8) as ex:
+        with ThreadPoolExecutor(max_workers=4) as ex:
             results = list(ex.map(fetch, searches))
 
         live_jobs, seen = [], set()
         for rows in results:
             for market, sal, title, company, location, job_url, posted in rows:
                 key = f"{title.lower()}::{company.lower()}::{location.lower()}"
-                if key in seen:
+                if key in seen or not self.is_relevant_listing(title, company):
                     continue
                 seen.add(key)
                 clean_comp = "".join(ch for ch in company.lower() if ch.isalnum() or ch in "-_")
@@ -474,9 +537,8 @@ class ScraperHub:
                     "contact_email": f"careers@{clean_comp}.com" if clean_comp else "recruitment@hiring-board.com",
                     "source": "LinkedIn Live Harvester", "url": job_url, "posted_date": posted,
                     "sponsorship_stated": spons,
-                    "description": (f"Active opening: {title} at {company} in {location}. Overseeing chemical/manufacturing "
-                                    "operations, team leadership, batch optimization, process engineering, quality assurance "
-                                    "(ISO/IATF), and production targets."),
+                    # Honest card summary only (no invented chemical boilerplate).
+                    "description": f"{title} at {company} in {location}. See the original posting for full requirements.",
                     "metadata": {"visa_sponsorship": market in ["WESTERN", "ASIA", "EAST_AFRICA"]},
                 }
                 if sal is None or (market == "EAST_AFRICA" and sal == "Not listed"):
@@ -490,6 +552,7 @@ class ScraperHub:
                     )
                 job.update(self.calculate_recency(posted))
                 live_jobs.append(job)
+        self._attach_real_descriptions(live_jobs, headers, max_jobs=20)
         print(f"[harvest] live jobs fetched: {len(live_jobs)}")
         return live_jobs
 
