@@ -341,7 +341,8 @@ class CRMTracker:
         with self._cursor(write=True) as cursor:
             cursor.execute(
                 "SELECT id, title, company, contact_email, description, status, applied_date "
-                "FROM job_applications WHERE id LIKE 'JOB-LINKEDIN-%'"
+                "FROM job_applications WHERE id LIKE ?",
+                ("JOB-LINKEDIN-%",),
             )
             rows = cursor.fetchall()
             to_delete = []
@@ -357,7 +358,8 @@ class CRMTracker:
                     "description": description or "",
                 }):
                     to_delete.append(job_id)
-            for job_id in to_delete:
-                cursor.execute("DELETE FROM job_applications WHERE id = ?", (job_id,))
-                removed += 1
+            if to_delete:
+                placeholders = ",".join("?" for _ in to_delete)
+                cursor.execute(f"DELETE FROM job_applications WHERE id IN ({placeholders})", tuple(to_delete))
+                removed = len(to_delete)
         return removed
