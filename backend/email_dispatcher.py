@@ -12,6 +12,8 @@ import json
 import smtplib
 import ssl
 import datetime
+import unicodedata
+from email.header import Header
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from email.mime.application import MIMEApplication
@@ -226,7 +228,7 @@ class GmailDispatcher:
         plain_body, html_body = self.format_email_bodies(sample_letter)
 
         msg = MIMEMultipart("mixed")
-        msg["Subject"] = subject
+        msg["Subject"] = str(Header(subject, "utf-8"))
         msg["From"] = f"Vinayak Gangan <{sender_email}>"
         msg["To"] = target
 
@@ -239,7 +241,7 @@ class GmailDispatcher:
             context = ssl.create_default_context()
             with smtplib.SMTP_SSL("smtp.gmail.com", 465, context=context) as server:
                 server.login(sender_email, app_password)
-                server.sendmail(sender_email, target, msg.as_string())
+                server.sendmail(sender_email, target, msg.as_bytes())
             
             self._log_outbox({
                 "job_id": "TEST_CONN",
@@ -270,7 +272,9 @@ class GmailDispatcher:
                 "error": "Google App Password not configured. Email was not sent."
             }
 
-        recipient_email = job.get("contact_email")
+        recipient_email = (job.get("contact_email") or "").strip()
+        # Normalize accented characters (e.g. ú, é, ü) to ASCII for SMTP RCPT TO compatibility
+        recipient_email = unicodedata.normalize("NFKD", recipient_email).encode("ascii", "ignore").decode("ascii")
         if not recipient_email or "@" not in recipient_email:
             return {
                 "success": False,
@@ -285,7 +289,7 @@ class GmailDispatcher:
         plain_body, html_body = self.format_email_bodies(cover_letter_text)
 
         msg = MIMEMultipart("mixed")
-        msg["Subject"] = subject
+        msg["Subject"] = str(Header(subject, "utf-8"))
         msg["From"] = f"Vinayak Gangan <{sender_email}>"
         msg["To"] = recipient_email
         msg["Reply-To"] = sender_email
@@ -323,7 +327,7 @@ class GmailDispatcher:
             context = ssl.create_default_context()
             with smtplib.SMTP_SSL("smtp.gmail.com", 465, context=context) as server:
                 server.login(sender_email, app_password)
-                server.sendmail(sender_email, recipient_email, msg.as_string())
+                server.sendmail(sender_email, recipient_email, msg.as_bytes())
 
             log_entry = {
                 "job_id": job.get("id"),

@@ -526,7 +526,9 @@ class ScraperHub:
                 if key in seen or not self.is_relevant_listing(title, company):
                     continue
                 seen.add(key)
-                clean_comp = "".join(ch for ch in company.lower() if ch.isalnum() or ch in "-_")
+                import unicodedata
+                ascii_comp = unicodedata.normalize("NFKD", company.lower()).encode("ascii", "ignore").decode("ascii")
+                clean_comp = "".join(ch for ch in ascii_comp if ch.isascii() and (ch.isalnum() or ch in "-_"))
                 spons = {"EAST_AFRICA": "Full Expat Resident Work Permit & Housing covered",
                          "WESTERN": "Yes - International visa / relocation sponsorship supported",
                          "ASIA": "Yes - International visa / relocation sponsorship supported"}.get(market, "Domestic Leadership Hiring")
