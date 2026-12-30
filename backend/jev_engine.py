@@ -57,13 +57,16 @@ class JevDecisionEngine:
         # Generic words like "manufacturing" or "operations manager" alone no longer pass the domain gate.
         self.core_product_keywords = [
             "adhesive", "contact adhesive", "glue", "white glue", "paper glue", "pvc glue",
-            "craft glue", "casein", "casine", "sealant", "resin", "alkyd", "acrylic",
-            "polyester", "polyurethane", "amino resin", "solvent-based", "water-based",
-            "polymer", "co-polymer", "copolymer", "styrene", "pva", "pvac", "pvoh",
-            "emulsion", "latex", "epoxy", "binder", "paint", "coating", "coatings",
-            "lubricant", "lubricating", "grease", "base oil", "lube",
+            "craft glue", "casein", "casine", "acrylic glue", "acrylic-based", "sealant",
+            "resin", "alkyd", "acrylic", "polyester", "polyurethane", "amino resin",
+            "solvent-based", "water-based", "polymer", "co-polymer", "copolymer", "styrene",
+            "pva", "pvac", "pvoh", "emulsion", "latex", "epoxy", "binder",
+            "paint", "coating", "coatings", "lubricant", "lubricating", "grease", "base oil", "lube",
             "construction chemical", "admixture", "concrete admixture", "grinding aid",
-            "tile adhesive", "grout", "waterproofing", "elastomer",
+            "cementitious", "cementecious", "tile adhesive", "grout", "waterproofing", "water proofing",
+            "ts101", "ts 101", "elastomer",
+            "plastic", "plastics", "blow mould", "blow mold", "injection blow",
+            "injection mould", "injection mold", "extrusion blow", "hdpe",
         ]
         self.chemical_sector_keywords = [
             "chemical", "specialty chemical", "speciality chemical", "petrochemical",

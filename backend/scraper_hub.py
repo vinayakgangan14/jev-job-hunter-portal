@@ -402,11 +402,14 @@ class ScraperHub:
     PREFERRED_INDUSTRY_KEYWORDS = [
         "polymer", "co-polymer", "copolymer", "styrene", "pva", "pvac", "pvoh",
         "adhesive", "contact adhesive", "white glue", "paper glue", "pvc glue",
-        "craft glue", "casein", "glue", "sealant", "resin", "alkyd", "acrylic",
-        "amino resin", "polyester", "polyurethane", "epoxy", "emulsion", "latex",
-        "binder", "paint", "coating", "coatings", "lubricant", "lubricating",
-        "grease", "base oil", "lube", "construction chemical", "admixture",
-        "grinding aid", "waterproofing", "tile adhesive", "grout",
+        "craft glue", "casein", "casine", "acrylic glue", "acrylic-based", "glue",
+        "sealant", "resin", "alkyd", "acrylic", "amino resin", "polyester",
+        "polyurethane", "epoxy", "emulsion", "latex", "binder", "paint",
+        "coating", "coatings", "lubricant", "lubricating", "grease", "base oil", "lube",
+        "construction chemical", "admixture", "grinding aid", "cementitious", "cementecious",
+        "tile adhesive", "grout", "waterproofing", "water proofing", "ts101", "ts 101",
+        "plastic", "plastics", "blow mould", "blow mold", "injection blow",
+        "injection mould", "injection mold", "extrusion blow", "hdpe", "pet bottle",
         "specialty chemical", "speciality chemical", "chemical",
     ]
 
@@ -524,14 +527,17 @@ class ScraperHub:
             ("INDIA", "Plant Head lubricants", "India", IN_SAL),
             ("INDIA", "Manufacturing Head polymer", "India", IN_SAL),
             ("INDIA", "Production Head construction chemicals", "India", IN_SAL),
+            ("INDIA", "Plant Head blow moulding plastics", "India", IN_SAL),
             # East Africa & Africa
             ("EAST_AFRICA", "Plant Manager adhesives", "Kenya", "Not listed"),
             ("EAST_AFRICA", "Plant Manager paints", "Kenya", "Not listed"),
+            ("EAST_AFRICA", "Plant Manager plastics blow moulding", "Kenya", "Not listed"),
             ("EAST_AFRICA", "Plant Manager lubricants", "Kenya", "Not listed"),
             ("EAST_AFRICA", "Plant Manager paints", "Tanzania", "Not listed"),
             ("EAST_AFRICA", "Production Manager polymers", "Tanzania", "Not listed"),
             ("EAST_AFRICA", "Plant Manager paints", "Uganda", AF_SAL),
             ("AFRICA_GENERAL", "Plant Manager adhesive resin", "Nigeria", AF_SAL),
+            ("AFRICA_GENERAL", "Plant Manager blow moulding plastics", "Nigeria", AF_SAL),
             # Western / Relocation targets
             ("WESTERN", "Production Manager adhesives", "United Kingdom", UK_SAL),
             ("WESTERN", "Plant Manager resins", "Germany", EU_SAL),
