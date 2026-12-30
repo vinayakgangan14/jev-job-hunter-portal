@@ -329,3 +329,35 @@ class CRMTracker:
                 "status_breakdown": status_counts,
                 "market_breakdown": market_counts
             }
+
+    def prune_irrelevant_jobs(self, keep_fn) -> int:
+        """
+        Safely removes old unapplied scraped jobs (JOB-LINKEDIN-*) that fail the
+        preferred-industry or contact-email gate. Never removes APPLIED, TAILORED,
+        INTERVIEW_SCHEDULED, OFFER_RECEIVED, seed, or custom jobs.
+        """
+        protected = {"APPLIED", "INTERVIEW_SCHEDULED", "OFFER_RECEIVED", "TAILORED"}
+        removed = 0
+        with self._cursor(write=True) as cursor:
+            cursor.execute(
+                "SELECT id, title, company, contact_email, description, status, applied_date "
+                "FROM job_applications WHERE id LIKE 'JOB-LINKEDIN-%'"
+            )
+            rows = cursor.fetchall()
+            to_delete = []
+            for row in rows:
+                job_id, title, company, contact_email, description, status, applied_date = row
+                if applied_date or (status in protected):
+                    continue
+                if not keep_fn({
+                    "id": job_id,
+                    "title": title or "",
+                    "company": company or "",
+                    "contact_email": contact_email or "",
+                    "description": description or "",
+                }):
+                    to_delete.append(job_id)
+            for job_id in to_delete:
+                cursor.execute("DELETE FROM job_applications WHERE id = ?", (job_id,))
+                removed += 1
+        return removed

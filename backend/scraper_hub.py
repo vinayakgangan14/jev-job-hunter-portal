@@ -391,22 +391,85 @@ class ScraperHub:
         "call center", "intern", "trainee", "junior", "assistant", "associate",
         "driver", "security", "bank", "insurance", "real estate", "content", "design",
         "event", "media", "airline", "aviation", "aerospace", "defence", "defense",
-        "telecom", "logistics", "freight", "scaffolding", "formwork", "fmcg", "bakery",
-        "dairy", "textile", "garment", "apparel", "solar", "wind ", "battery",
-        "aluminium", "aluminum", "mining", "warehouse", "supply chain", "call centre",
+        "uav", "drone", "telecom", "logistics", "freight", "scaffolding", "formwork",
+        "fmcg", "bakery", "dairy", "brewery", "beverage", "food ", "textile", "garment",
+        "apparel", "solar", "wind ", "battery", "aluminium", "aluminum", "mining",
+        "warehouse", "supply chain", "call centre", "semiconductor", "pharma", "biotech",
+        "corrugated", "packaging", "furniture", "woodworking",
     ]
+
+    # Strict positive industry whitelist matching Vinayak's preferred industries.
+    PREFERRED_INDUSTRY_KEYWORDS = [
+        "polymer", "co-polymer", "copolymer", "styrene", "pva", "pvac", "pvoh",
+        "adhesive", "contact adhesive", "white glue", "paper glue", "pvc glue",
+        "craft glue", "casein", "glue", "sealant", "resin", "alkyd", "acrylic",
+        "amino resin", "polyester", "polyurethane", "epoxy", "emulsion", "latex",
+        "binder", "paint", "coating", "coatings", "lubricant", "lubricating",
+        "grease", "base oil", "lube", "construction chemical", "admixture",
+        "grinding aid", "waterproofing", "tile adhesive", "grout",
+        "specialty chemical", "speciality chemical", "chemical",
+    ]
+
+    KNOWN_PREFERRED_EMPLOYERS = [
+        "basf", "henkel", "sika", "fosroc", "pidilite", "bostik", "h.b. fuller", "hb fuller",
+        "akzonobel", "ppg", "sherwin", "jotun", "asian paints", "berger", "kansai", "nerolac",
+        "mapei", "ardex", "saint-gobain", "dow", "arkema", "evonik", "clariant", "huntsman",
+        "wacker", "covestro", "sabic", "lyondell", "indorama", "quaker houghton",
+        "navin fluorine", "srf", "atul", "deepak nitrite", "aarti industries", "upl",
+        "tata chemicals", "gujarat fluorochemicals", "crown paints", "sadolin", "plascon",
+        "purechem", "kronospan", "unilin", "allnex", "synthomer", "celanese", "solvay",
+        "insignia", "coral paints", "duracoat", "basco", "galaxy paints", "twiga chemical",
+        "orbit chemical", "indigo paints", "shalimar paints", "chryso", "laticrete", "weber",
+        "castrol", "fuchs", "valvoline", "kluber", "gulf oil", "petronas", "totalenergies",
+        "exxonmobil", "mobil", "shell", "inventys",
+    ]
+
+    EMAIL_IGNORE_PATTERNS = (
+        "example.com", "noreply", "no-reply", "donotreply", "linkedin.com",
+        "privacy@", "support@", "sentry.io", "w3.org", "schema.org", "hiring-board.com",
+    )
 
     def is_relevant_listing(self, title: str, company: str = "") -> bool:
         t = f" {title.lower()} "
         c = f" {company.lower()} "
         if any(x in t for x in self.EXCLUDE_WORDS):
             return False
-        if any(x in c for x in ("airline", "aviation", "hotel", "hospital", "bank", "insurance", "logistics", "freight", "maersk")):
+        if any(x in c for x in (
+            "airline", "aviation", "aerospace", "defence", "defense", "segula",
+            "hotel", "hospital", "bank", "insurance", "logistics", "freight", "maersk",
+            "textron", "ds smith", "msd", "tirlán", "tirlan", "sotik",
+        )):
             return False
         return any(r in t for r in self.ROLE_WORDS) and any(s in t for s in self.SENIOR_WORDS)
 
-    def _attach_real_descriptions(self, jobs: List[Dict[str, Any]], headers: Dict[str, str], max_jobs: int = 20):
-        """Fetch real LinkedIn job descriptions for top kept listings so scoring uses real requirements."""
+    def matches_preferred_industry(self, title: str, company: str = "", description: str = "") -> bool:
+        # Never trust old fake boilerplate descriptions when re-checking stored rows.
+        clean_desc = "" if (description or "").startswith("Active opening:") else (description or "")
+        text = f" {title} {company} {clean_desc} ".lower()
+        if any(x in text for x in (
+            "aerospace", "aviation", "defence", "defense", "uav/uas", "scaffolding",
+            "formwork", "bakery", "dairy", "hotel", "hospitality", "airline", "maersk",
+        )):
+            return False
+        if any(emp in (company or "").lower() for emp in self.KNOWN_PREFERRED_EMPLOYERS):
+            return True
+        return any(kw in text for kw in self.PREFERRED_INDUSTRY_KEYWORDS)
+
+    def extract_real_contact_email(self, text: str) -> str:
+        import re
+        import unicodedata
+        if not text:
+            return ""
+        for match in re.findall(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}", text):
+            cleaned = unicodedata.normalize("NFKD", match.strip()).encode("ascii", "ignore").decode("ascii").lower()
+            if any(bad in cleaned for bad in self.EMAIL_IGNORE_PATTERNS):
+                continue
+            if "@" in cleaned and "." in cleaned.split("@", 1)[1]:
+                return cleaned
+        return ""
+
+    def _attach_real_descriptions(self, jobs: List[Dict[str, Any]], headers: Dict[str, str], max_jobs: int = 35):
+        """Fetch real LinkedIn job descriptions and extract real contact emails from the posting text."""
         import re
         import urllib.request
         from concurrent.futures import ThreadPoolExecutor
@@ -429,6 +492,10 @@ class ScraperHub:
                     if len(text) > 80:
                         job["description"] = text[:6000]
                         job.setdefault("metadata", {})["description_verified"] = True
+                        real_email = self.extract_real_contact_email(text)
+                        if real_email:
+                            job["contact_email"] = real_email
+                            job["metadata"]["email_verified"] = True
             except Exception:
                 pass
 
@@ -436,7 +503,7 @@ class ScraperHub:
             list(ex.map(one, jobs[:max_jobs]))
 
     def harvest_live_web_jobs(self, limit_per_category: int = 10) -> List[Dict[str, Any]]:
-        """Live LinkedIn harvester focused on chemical, adhesives, resins, polymers & construction-chemical plant leadership."""
+        """Live LinkedIn harvester restricted to preferred industries (polymer, adhesive, resin, emulsion, glue, PVA/PVAc, paint, lubricant) with verified contact emails."""
         import urllib.request
         import urllib.parse
         import hashlib
@@ -450,34 +517,34 @@ class ScraperHub:
         AS_SAL = "Competitive + Expat Visa Sponsor (est.)"
         GCC_SAL = "Tax-free Expat Package (est.)"
         searches = [
-            # India (target >= 70 LPA senior chemical / adhesives / resins / polymers plant leadership)
+            # India
             ("INDIA", "Plant Head adhesives", "India", IN_SAL),
-            ("INDIA", "Plant Head resins", "India", IN_SAL),
-            ("INDIA", "Production Head construction chemicals", "India", IN_SAL),
-            ("INDIA", "Manufacturing Head polymers", "India", IN_SAL),
+            ("INDIA", "Plant Head resins emulsion", "India", IN_SAL),
             ("INDIA", "Plant Head paints coatings", "India", IN_SAL),
-            ("INDIA", "VP Operations specialty chemicals", "India", IN_SAL),
-            # East Africa & Africa (adhesives, construction chemicals, polymers, paints, chemicals)
+            ("INDIA", "Plant Head lubricants", "India", IN_SAL),
+            ("INDIA", "Manufacturing Head polymer", "India", IN_SAL),
+            ("INDIA", "Production Head construction chemicals", "India", IN_SAL),
+            # East Africa & Africa
             ("EAST_AFRICA", "Plant Manager adhesives", "Kenya", "Not listed"),
-            ("EAST_AFRICA", "Manufacturing Manager construction chemicals", "Kenya", "Not listed"),
-            ("EAST_AFRICA", "Plant Manager chemicals", "Kenya", "Not listed"),
-            ("EAST_AFRICA", "Plant Manager chemicals", "Tanzania", "Not listed"),
+            ("EAST_AFRICA", "Plant Manager paints", "Kenya", "Not listed"),
+            ("EAST_AFRICA", "Plant Manager lubricants", "Kenya", "Not listed"),
+            ("EAST_AFRICA", "Plant Manager paints", "Tanzania", "Not listed"),
             ("EAST_AFRICA", "Production Manager polymers", "Tanzania", "Not listed"),
             ("EAST_AFRICA", "Plant Manager paints", "Uganda", AF_SAL),
-            ("AFRICA_GENERAL", "Plant Manager chemical", "Nigeria", AF_SAL),
-            # Western / Relocation targets (chemical, adhesives, resins, coatings)
-            ("WESTERN", "Operations Manager chemical", "Ireland", None),
+            ("AFRICA_GENERAL", "Plant Manager adhesive resin", "Nigeria", AF_SAL),
+            # Western / Relocation targets
             ("WESTERN", "Production Manager adhesives", "United Kingdom", UK_SAL),
             ("WESTERN", "Plant Manager resins", "Germany", EU_SAL),
             ("WESTERN", "Plant Manager coatings", "Netherlands", EU_SAL),
-            ("WESTERN", "Production Manager chemical", "Denmark", None),
-            ("WESTERN", "Operations Manager chemical", "Norway", None),
+            ("WESTERN", "Production Manager lubricants", "Ireland", None),
+            ("WESTERN", "Plant Manager coatings", "Denmark", None),
+            ("WESTERN", "Plant Manager polymer", "Norway", None),
             ("WESTERN", "Plant Manager chemical", "Croatia", None),
-            ("WESTERN", "Plant Manager chemical", "New York, United States", None),
-            # Asia & GCC (adhesives, construction chemicals, polymers, chemicals)
+            ("WESTERN", "Plant Manager adhesives", "New York, United States", None),
+            # Asia & GCC
             ("ASIA", "Production Manager adhesives", "Singapore", AS_SAL),
-            ("ASIA", "Plant Manager chemical", "Vietnam", AS_SAL),
-            ("ASIA", "Plant Manager construction chemicals", "United Arab Emirates", GCC_SAL),
+            ("ASIA", "Plant Manager paint resin", "Vietnam", AS_SAL),
+            ("ASIA", "Plant Manager lubricants", "United Arab Emirates", GCC_SAL),
             ("ASIA", "Plant Manager polymer", "Saudi Arabia", GCC_SAL),
         ]
         headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"}
@@ -526,37 +593,32 @@ class ScraperHub:
                 if key in seen or not self.is_relevant_listing(title, company):
                     continue
                 seen.add(key)
-                import unicodedata
-                ascii_comp = unicodedata.normalize("NFKD", company.lower()).encode("ascii", "ignore").decode("ascii")
-                clean_comp = "".join(ch for ch in ascii_comp if ch.isascii() and (ch.isalnum() or ch in "-_"))
                 spons = {"EAST_AFRICA": "Full Expat Resident Work Permit & Housing covered",
                          "WESTERN": "Yes - International visa / relocation sponsorship supported",
                          "ASIA": "Yes - International visa / relocation sponsorship supported"}.get(market, "Domestic Leadership Hiring")
                 job = {
                     "id": f"JOB-LINKEDIN-{hashlib.md5(key.encode('utf-8')).hexdigest()[:8].upper()}",
                     "title": title, "company": company, "location": location, "market": market,
-                    "salary": sal, "contact_person": "Executive Talent Acquisition",
-                    "contact_email": f"careers@{clean_comp}.com" if clean_comp else "recruitment@hiring-board.com",
+                    "salary": sal or "Not listed", "contact_person": "Executive Talent Acquisition",
+                    # Never fabricate guessed careers@ emails; only keep verified contact emails from the posting.
+                    "contact_email": "",
                     "source": "LinkedIn Live Harvester", "url": job_url, "posted_date": posted,
-                    "sponsorship_stated": spons,
-                    # Honest card summary only (no invented chemical boilerplate).
+                    "sponsorship_stated": spons if sal else "Not stated",
                     "description": f"{title} at {company} in {location}. See the original posting for full requirements.",
-                    "metadata": {"visa_sponsorship": market in ["WESTERN", "ASIA", "EAST_AFRICA"]},
+                    "metadata": {"visa_sponsorship": market in ["WESTERN", "ASIA", "EAST_AFRICA"]} if sal else {"listing_details_unverified": True},
                 }
-                if sal is None or (market == "EAST_AFRICA" and sal == "Not listed"):
-                    # The search card confirms the title and location only.
-                    job.update(
-                        salary="Not listed",
-                        sponsorship_stated="Not stated",
-                        description=f"{title} at {company} in {location}. See the original posting for requirements.",
-                        metadata={"listing_details_unverified": True},
-                        contact_email="",
-                    )
                 job.update(self.calculate_recency(posted))
                 live_jobs.append(job)
-        self._attach_real_descriptions(live_jobs, headers, max_jobs=20)
-        print(f"[harvest] live jobs fetched: {len(live_jobs)}")
-        return live_jobs
+
+        self._attach_real_descriptions(live_jobs, headers, max_jobs=35)
+
+        # Strict quality gate: drop any live job without a verified contact email OR outside preferred industries.
+        verified_jobs = [
+            j for j in live_jobs
+            if j.get("contact_email") and self.matches_preferred_industry(j["title"], j["company"], j["description"])
+        ]
+        print(f"[harvest] candidates={len(live_jobs)}, kept_with_email_and_industry={len(verified_jobs)}")
+        return verified_jobs
 
     def get_all_jobs(self, include_live: bool = True) -> List[Dict[str, Any]]:
         """Combines benchmark roles with live multi-market scraped jobs."""

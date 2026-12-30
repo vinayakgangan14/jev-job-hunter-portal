@@ -225,6 +225,11 @@ def get_job_detail(job_id: str):
 def run_scrape_and_jev():
     crm = get_crm()
     try:
+        # Remove old unapplied scraped jobs that lack proper contact details or are outside preferred industries.
+        removed = crm.prune_irrelevant_jobs(
+            lambda j: bool(j.get("contact_email") and "@" in j["contact_email"] and not j["contact_email"].startswith("careers@"))
+            and scraper_hub.matches_preferred_industry(j["title"], j["company"], j["description"])
+        )
         jobs = scraper_hub.get_all_jobs(include_live=True)
         evaluated = [(job, jev_engine.evaluate_job(job).to_dict()) for job in jobs]
         crm.upsert_jobs(evaluated)
@@ -242,9 +247,10 @@ def run_scrape_and_jev():
         "fit_score": evaluation["fit_score"],
     } for job, evaluation in evaluated]
     live_count = sum(job.get("source") == "LinkedIn Live Harvester" for job, _ in evaluated)
-    message = (f"Synced {len(results)} jobs, including {live_count} live listings."
-               if live_count else "No live listings were returned. Saved jobs are still available.")
-    return {"message": message, "results": results}
+    parts = [f"Synced {len(results)} jobs ({live_count} live with verified contact & preferred industry)."]
+    if removed:
+        parts.append(f"Removed {removed} unrelated or no-contact scraped listings.")
+    return {"message": " ".join(parts), "results": results, "removed_irrelevant": removed}
 
 @api_router.post("/jobs/custom")
 def add_custom_job(job_data: Dict[str, Any] = Body(...)):

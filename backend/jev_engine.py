@@ -56,11 +56,14 @@ class JevDecisionEngine:
         # Strict chemical / adhesives / resins / polymers / construction-chemical domain keywords.
         # Generic words like "manufacturing" or "operations manager" alone no longer pass the domain gate.
         self.core_product_keywords = [
-            "adhesive", "glue", "pvc glue", "craft glue", "casein", "casine", "sealant",
-            "resin", "alkyd", "acrylic", "polyester", "polyurethane", "amino resin",
-            "solvent-based", "water-based", "polymer", "emulsion", "latex", "epoxy", "binder",
+            "adhesive", "contact adhesive", "glue", "white glue", "paper glue", "pvc glue",
+            "craft glue", "casein", "casine", "sealant", "resin", "alkyd", "acrylic",
+            "polyester", "polyurethane", "amino resin", "solvent-based", "water-based",
+            "polymer", "co-polymer", "copolymer", "styrene", "pva", "pvac", "pvoh",
+            "emulsion", "latex", "epoxy", "binder", "paint", "coating", "coatings",
+            "lubricant", "lubricating", "grease", "base oil", "lube",
             "construction chemical", "admixture", "concrete admixture", "grinding aid",
-            "tile adhesive", "grout", "waterproofing", "coating", "paint", "elastomer",
+            "tile adhesive", "grout", "waterproofing", "elastomer",
         ]
         self.chemical_sector_keywords = [
             "chemical", "specialty chemical", "speciality chemical", "petrochemical",
@@ -76,6 +79,8 @@ class JevDecisionEngine:
             "purechem", "kronospan", "unilin", "allnex", "synthomer", "celanese", "solvay",
             "insignia", "coral paints", "duracoat", "basco", "galaxy paints", "twiga chemical",
             "orbit chemical", "indigo paints", "shalimar paints", "chryso", "laticrete", "weber",
+            "castrol", "fuchs", "valvoline", "kluber", "gulf oil", "petronas", "totalenergies",
+            "exxonmobil", "mobil", "shell", "inventys",
         ]
         self.domain_keywords = self.core_product_keywords + self.chemical_sector_keywords
 
