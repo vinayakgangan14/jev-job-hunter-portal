@@ -74,6 +74,8 @@ class JevDecisionEngine:
             "navin fluorine", "srf", "atul", "deepak nitrite", "aarti industries", "upl",
             "tata chemicals", "gujarat fluorochemicals", "crown paints", "sadolin", "plascon",
             "purechem", "kronospan", "unilin", "allnex", "synthomer", "celanese", "solvay",
+            "insignia", "coral paints", "duracoat", "basco", "galaxy paints", "twiga chemical",
+            "orbit chemical", "indigo paints", "shalimar paints", "chryso", "laticrete", "weber",
         ]
         self.domain_keywords = self.core_product_keywords + self.chemical_sector_keywords
 

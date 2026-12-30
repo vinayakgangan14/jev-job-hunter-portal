@@ -250,6 +250,8 @@ def run_scrape_and_jev():
 def add_custom_job(job_data: Dict[str, Any] = Body(...)):
     processed_job = scraper_hub.add_custom_job(job_data)
     jev_eval = jev_engine.evaluate_job(processed_job)
+    if not processed_job.get("market") or processed_job.get("market") == "UNKNOWN":
+        processed_job["market"] = jev_eval.target_market
     get_crm().upsert_job(processed_job, jev_eval.to_dict())
     return {
         "job": processed_job,
